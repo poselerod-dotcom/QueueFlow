@@ -1,0 +1,23 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "hero-queue",
+      "description": "Abstract visualization of organized lines and efficiency",
+      "imageUrl": "https://picsum.photos/seed/queue1/1200/800",
+      "imageHint": "organized efficiency"
+    },
+    {
+      "id": "service-center",
+      "description": "Modern service center interior with clean lines",
+      "imageUrl": "https://picsum.photos/seed/queue2/800/600",
+      "imageHint": "modern office"
+    },
+    {
+      "id": "customer-waiting",
+      "description": "Happy customer using their phone while waiting",
+      "imageUrl": "https://picsum.photos/seed/queue3/800/600",
+      "imageHint": "happy customer"
+    }
+  ]
+}
