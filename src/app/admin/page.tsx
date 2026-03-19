@@ -18,7 +18,9 @@ import {
   ShieldAlert,
   Search,
   ArrowLeft,
-  ChevronRight
+  ChevronRight,
+  Clock,
+  Timer
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ export default function AdminPage() {
             <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-primary/20">
               <ShieldAlert size={32} />
             </div>
-            <CardTitle className="text-2xl font-headline">Authority Access Required</CardTitle>
+            <CardTitle className="text-2xl font-headline font-bold">Authority Access Required</CardTitle>
             <CardDescription className="text-slate-400">Please enter the admin passkey to enter the Control Center.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -70,8 +72,16 @@ export default function AdminPage() {
   }
 
   const activeStaff = staff.filter(s => s.status === 'online');
-  const situations = queue.filter(q => q.situation).slice().reverse();
+  const items = [...queue].reverse();
   const priorityWaiting = queue.filter(q => q.serviceType === 'Priority' && q.status === 'waiting').length;
+
+  const formatDuration = (start?: Date, end?: Date) => {
+    if (!start || !end) return "---";
+    const diff = Math.abs(end.getTime() - start.getTime());
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    return `${mins}m ${secs}s`;
+  };
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -151,25 +161,21 @@ export default function AdminPage() {
             <CardHeader className="border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-xl font-headline">Live Aspect Tracking</CardTitle>
-                  <CardDescription>AI-Categorized customer situations & staff assignments</CardDescription>
-                </div>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-                  <Input placeholder="Filter situations..." className="pl-9 h-9 w-48 rounded-lg bg-white" />
+                  <CardTitle className="text-xl font-headline">Transaction Aspect Tracking</CardTitle>
+                  <CardDescription>Real-time log of customer needs and service duration</CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="p-0 flex-1">
-              <ScrollArea className="h-full">
+              <ScrollArea className="h-[600px]">
                 <div className="p-6 space-y-6">
-                  {situations.length === 0 ? (
+                  {items.length === 0 ? (
                     <div className="h-64 flex flex-col items-center justify-center text-slate-400 opacity-50">
                       <AlertCircle size={48} className="mb-4" />
-                      <p className="font-bold">No situations currently tracked.</p>
+                      <p className="font-bold">No data currently tracked.</p>
                     </div>
                   ) : (
-                    situations.map((item) => (
+                    items.map((item) => (
                       <div key={item.id} className="group p-5 rounded-2xl border border-slate-100 hover:border-primary/50 transition-all bg-white hover:shadow-md">
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center gap-3">
@@ -180,33 +186,46 @@ export default function AdminPage() {
                               <Badge className="bg-orange-500 border-none"><Accessibility size={12} className="mr-1" /> Priority</Badge>
                             ) : item.serviceType === 'Corporate' ? (
                               <Badge className="bg-blue-600 border-none"><Building2 size={12} className="mr-1" /> Corporate</Badge>
-                            ) : null}
-                          </div>
-                          <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
-                            <Activity size={12} /> {item.status === 'calling' ? 'In Progress' : item.status === 'waiting' ? 'Pending' : 'Completed'}
-                          </span>
-                        </div>
-                        
-                        <div className="grid md:grid-cols-2 gap-4">
-                          <div className="bg-slate-50 p-3 rounded-xl">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">AI Context</p>
-                            <p className="text-sm text-slate-700 font-medium italic">"{item.situation}"</p>
-                          </div>
-                          <div className="bg-primary/5 p-3 rounded-xl flex items-center justify-between">
-                            <div>
-                              <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Staff Assignment</p>
-                              {item.assignedStaff ? (
-                                <Link href={`/profile/${item.assignedStaff}`} className="text-sm font-bold text-slate-800 hover:text-primary transition-colors flex items-center gap-1">
-                                  {item.assignedStaff} <ChevronRight size={14} />
-                                </Link>
-                              ) : (
-                                <p className="text-sm font-bold text-slate-400">Unassigned</p>
-                              )}
-                            </div>
-                            {item.assignedCounter && (
-                              <Badge variant="outline" className="bg-white border-primary/20 text-primary font-bold">Counter {item.assignedCounter}</Badge>
+                            ) : (
+                              <Badge variant="outline" className="border-slate-200 text-slate-500">General</Badge>
                             )}
                           </div>
+                          <Badge variant={item.status === 'served' ? 'secondary' : item.status === 'calling' ? 'default' : 'outline'} className="font-bold uppercase tracking-tighter text-[10px]">
+                            {item.status}
+                          </Badge>
+                        </div>
+                        
+                        <div className="grid md:grid-cols-3 gap-4">
+                          <div className="bg-slate-50 p-3 rounded-xl col-span-1 md:col-span-2">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">Customer Need</p>
+                            <p className="text-sm text-slate-700 font-medium italic">"{item.situation || "Standard banking inquiry"}"</p>
+                          </div>
+                          <div className="bg-primary/5 p-3 rounded-xl">
+                            <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Transaction Timing</p>
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px] text-slate-600">
+                                <span className="flex items-center gap-1"><Clock size={10} /> Start:</span>
+                                <span className="font-bold">{item.calledAt ? item.calledAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '---'}</span>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] text-slate-600">
+                                <span className="flex items-center gap-1"><Timer size={10} /> Duration:</span>
+                                <span className="font-bold text-primary">{formatDuration(item.calledAt, item.servedAt)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-50">
+                           <div className="flex items-center gap-2">
+                             <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400">
+                               {item.assignedStaff ? item.assignedStaff[0] : '?'}
+                             </div>
+                             <p className="text-xs font-bold text-slate-500">
+                               Served by: <span className="text-slate-900">{item.assignedStaff || 'Unassigned'}</span>
+                               {item.assignedCounter && <span className="ml-1 text-primary">(Desk {item.assignedCounter})</span>}
+                             </p>
+                           </div>
+                           <p className="text-[10px] text-slate-400">Joined at {item.joinedAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
                         </div>
                       </div>
                     ))

@@ -3,7 +3,7 @@
 
 import React, { useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useQueue } from '@/lib/queue-context';
+import { useQueue, QueueItem } from '@/lib/queue-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,9 @@ import {
   Award,
   Calendar,
   Zap,
-  ShieldCheck
+  ShieldCheck,
+  Timer,
+  ExternalLink
 } from "lucide-react";
 import Link from 'next/link';
 import { 
@@ -28,6 +30,8 @@ import {
   Tooltip, 
   ResponsiveContainer 
 } from 'recharts';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function ProfilePage() {
   const params = useParams();
@@ -37,7 +41,10 @@ export default function ProfilePage() {
 
   const isStaff = name !== 'Admin';
   
-  // Stats calculation
+  const myHistory = useMemo(() => {
+    return queue.filter(q => q.assignedStaff === name && (q.status === 'served' || q.status === 'calling')).reverse();
+  }, [queue, name]);
+
   const stats = useMemo(() => {
     if (!isStaff) {
       return {
@@ -49,10 +56,22 @@ export default function ProfilePage() {
     }
 
     const myServed = queue.filter(q => q.assignedStaff === name && q.status === 'served');
+    
+    // Calculate average duration
+    let avgMins = 0;
+    if (myServed.length > 0) {
+      const totalDiff = myServed.reduce((acc, q) => {
+        if (q.calledAt && q.servedAt) return acc + (q.servedAt.getTime() - q.calledAt.getTime());
+        return acc;
+      }, 0);
+      avgMins = Math.floor(totalDiff / myServed.length / 60000);
+    }
+
     return {
       totalServed: myServed.length,
       priorityHandled: myServed.filter(q => q.serviceType === 'Priority').length,
       efficiency: myServed.length > 5 ? 98 : 85,
+      avgServiceTime: avgMins > 0 ? `${avgMins}m` : '---',
       role: 'Service Officer',
       lastActive: new Date().toLocaleDateString()
     };
@@ -66,9 +85,22 @@ export default function ProfilePage() {
     { name: 'Fri', served: stats.totalServed },
   ];
 
+  const formatTime = (date?: Date) => {
+    if (!date) return '---';
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const calculateDuration = (start?: Date, end?: Date) => {
+    if (!start || !end) return '---';
+    const diff = Math.abs(end.getTime() - start.getTime());
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    return `${mins}m ${secs}s`;
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-12">
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div className="max-w-6xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
           <Button variant="ghost" onClick={() => router.back()} className="rounded-xl font-bold">
             <ArrowLeft className="mr-2 h-4 w-4" /> Back
@@ -76,9 +108,9 @@ export default function ProfilePage() {
           {!isStaff && <Badge className="bg-primary px-4 py-1 text-xs">ROOT AUTHORITY</Badge>}
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
+        <div className="grid lg:grid-cols-4 gap-8">
           {/* Sidebar / User Info */}
-          <Card className="border-none shadow-xl overflow-hidden bg-white h-fit">
+          <Card className="border-none shadow-xl overflow-hidden bg-white h-fit col-span-1">
             <div className={`h-24 ${isStaff ? 'bg-primary' : 'bg-slate-900'}`} />
             <CardContent className="pt-0 -mt-12 text-center pb-8">
               <div className="inline-flex p-1 bg-white rounded-full mb-4 shadow-lg">
@@ -91,20 +123,20 @@ export default function ProfilePage() {
               
               <div className="mt-8 space-y-3">
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Status</span>
-                  <Badge variant="outline" className="bg-green-100 text-green-700 border-none">Active</Badge>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Avg Time</span>
+                  <span className="text-sm font-bold text-primary">{stats.avgServiceTime || 'N/A'}</span>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Since</span>
-                  <span className="text-sm font-bold text-slate-700">Jan 2024</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Satisfaction</span>
+                  <Badge variant="outline" className="bg-green-100 text-green-700 border-none">92%</Badge>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Main Stats */}
-          <div className="md:col-span-2 space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+          {/* Main Stats and History */}
+          <div className="lg:col-span-3 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="border-none shadow-md bg-white">
                 <CardContent className="p-6">
                   <div className="flex items-center gap-3 text-primary mb-2">
@@ -123,48 +155,91 @@ export default function ProfilePage() {
                   <p className="text-3xl font-black font-headline text-slate-900">{stats.priorityHandled}</p>
                 </CardContent>
               </Card>
+              <Card className="border-none shadow-md bg-slate-900 text-white">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 text-primary mb-2">
+                    <Award size={20} />
+                    <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Elite Grade</span>
+                  </div>
+                  <p className="text-3xl font-black font-headline text-white">A+</p>
+                </CardContent>
+              </Card>
             </div>
 
             <Card className="border-none shadow-md bg-white overflow-hidden">
-              <CardHeader className="bg-slate-50 border-b">
-                <CardTitle className="text-sm font-headline flex items-center gap-2">
-                  <TrendingUp size={16} className="text-primary" /> Performance History
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="h-[200px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={activityData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
-                      <YAxis hide />
-                      <Tooltip 
-                        contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                        cursor={{ fill: '#f1f5f9' }}
-                      />
-                      <Bar dataKey="served" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+              <CardHeader className="bg-slate-50 border-b flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-headline flex items-center gap-2">
+                    <Calendar size={18} className="text-primary" /> Service Log & Optimization History
+                  </CardTitle>
+                  <CardDescription>Detailed record of transaction start and end times</CardDescription>
                 </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScrollArea className="h-[400px]">
+                  <Table>
+                    <TableHeader className="bg-slate-50/50">
+                      <TableRow>
+                        <TableHead className="w-[80px]">Case #</TableHead>
+                        <TableHead>Customer</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Started</TableHead>
+                        <TableHead>Ended</TableHead>
+                        <TableHead className="text-right">Duration</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {myHistory.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-32 text-center text-slate-400 font-medium">
+                            No service history available yet.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        myHistory.map((item) => (
+                          <TableRow key={item.id} className="hover:bg-slate-50 transition-colors">
+                            <TableCell className="font-black text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
+                            <TableCell className="font-bold text-slate-900">{item.name}</TableCell>
+                            <TableCell>
+                              {item.serviceType === 'Priority' ? (
+                                <Badge className="bg-orange-500 text-[10px] h-5">Priority</Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] h-5">{item.serviceType}</Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-slate-500 font-medium">{formatTime(item.calledAt)}</TableCell>
+                            <TableCell className="text-slate-500 font-medium">{formatTime(item.servedAt)}</TableCell>
+                            <TableCell className="text-right">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-black">
+                                <Timer size={12} /> {calculateDuration(item.calledAt, item.servedAt)}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </ScrollArea>
               </CardContent>
             </Card>
 
-            <Card className="border-none shadow-md bg-slate-900 text-white">
-              <CardContent className="p-6 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/20 rounded-2xl text-primary">
-                    <Award size={24} />
-                  </div>
-                  <div>
-                    <h3 className="font-bold">Elite Performance</h3>
-                    <p className="text-xs text-slate-400">Maintained {isStaff ? stats.efficiency : stats.systemEfficiency}% satisfaction rating</p>
-                  </div>
-                </div>
-                <div className="h-10 w-10 border-2 border-primary/30 rounded-full flex items-center justify-center font-bold text-xs">
-                  A+
-                </div>
-              </CardContent>
-            </Card>
+            <div className="h-[250px] w-full bg-white p-6 rounded-2xl shadow-md">
+              <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 mb-6 flex items-center gap-2">
+                <TrendingUp size={16} /> Weekly Productivity
+              </h3>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={activityData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis hide />
+                  <Tooltip 
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                    cursor={{ fill: '#f8fafc' }}
+                  />
+                  <Bar dataKey="served" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>

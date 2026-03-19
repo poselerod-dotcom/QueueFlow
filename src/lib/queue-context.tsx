@@ -14,6 +14,7 @@ export type QueueItem = {
   situation?: string;
   status: 'waiting' | 'calling' | 'served' | 'skipped';
   joinedAt: Date;
+  calledAt?: Date;
   servedAt?: Date;
   assignedStaff?: string;
   assignedCounter?: string;
@@ -41,7 +42,7 @@ type QueueContextType = {
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
 
-export const QueueProvider: React.FC<{ children: React.Node }> = ({ children }) => {
+export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
@@ -54,6 +55,7 @@ export const QueueProvider: React.FC<{ children: React.Node }> = ({ children }) 
         setQueue(parsed.queue.map((q: any) => ({ 
           ...q, 
           joinedAt: new Date(q.joinedAt),
+          calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
           servedAt: q.servedAt ? new Date(q.servedAt) : undefined
         })));
         setStaff(parsed.staff || []);
@@ -69,6 +71,7 @@ export const QueueProvider: React.FC<{ children: React.Node }> = ({ children }) 
         setQueue(parsed.queue.map((q: any) => ({ 
           ...q, 
           joinedAt: new Date(q.joinedAt),
+          calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
           servedAt: q.servedAt ? new Date(q.servedAt) : undefined
         })));
         setStaff(parsed.staff || []);
@@ -108,12 +111,17 @@ export const QueueProvider: React.FC<{ children: React.Node }> = ({ children }) 
     }
 
     setQueue(prev => prev.map(q => {
-      if (q.status === 'calling') return { ...q, status: 'served', servedAt: new Date() };
+      // Mark current calling as served if it matches this staff member
+      if (q.status === 'calling' && q.assignedStaff === staffName) {
+        return { ...q, status: 'served', servedAt: new Date() };
+      }
+      // Call the new one
       if (q.id === nextWaiting.id) return { 
         ...q, 
         status: 'calling', 
         assignedStaff: staffName, 
-        assignedCounter: counter 
+        assignedCounter: counter,
+        calledAt: new Date()
       };
       return q;
     }));
@@ -125,7 +133,7 @@ export const QueueProvider: React.FC<{ children: React.Node }> = ({ children }) 
   };
 
   const skipCurrent = (id: string) => {
-    setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'skipped' } : q));
+    setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'skipped', servedAt: new Date() } : q));
   };
 
   const recallCurrent = (id: string) => {
