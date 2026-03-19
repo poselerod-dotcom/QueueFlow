@@ -1,9 +1,8 @@
-
 "use client"
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { QueueProvider, useQueue } from '@/lib/queue-context';
+import { useQueue } from '@/lib/queue-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { CheckCircle2, QrCode, ArrowLeft } from "lucide-react";
 import Link from 'next/link';
 
-function JoinPageContent() {
+export default function JoinPage() {
   const [name, setName] = useState('');
   const { addToQueue } = useQueue();
   const router = useRouter();
@@ -75,13 +74,5 @@ function JoinPageContent() {
         </Card>
       </div>
     </div>
-  );
-}
-
-export default function JoinPage() {
-  return (
-    <QueueProvider>
-      <JoinPageContent />
-    </QueueProvider>
   );
 }
