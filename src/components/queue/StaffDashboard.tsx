@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { useQueue, QueueItem } from '@/lib/queue-context';
+import { useQueue, QueueItem, ServiceType } from '@/lib/queue-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,10 +12,11 @@ import {
   CheckCircle2, 
   RefreshCcw, 
   Users, 
-  UserPlus, 
   Clock,
-  MoreVertical,
-  ChevronRight
+  ChevronRight,
+  Accessibility,
+  Building2,
+  User
 } from "lucide-react";
 import {
   Table,
@@ -25,12 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { cn } from '@/lib/utils';
 
 export const StaffDashboard: React.FC = () => {
   const { 
@@ -38,7 +34,6 @@ export const StaffDashboard: React.FC = () => {
     callNext, 
     skipCurrent, 
     recallCurrent, 
-    markServed, 
     currentCalling 
   } = useQueue();
   const [mounted, setMounted] = useState(false);
@@ -49,6 +44,17 @@ export const StaffDashboard: React.FC = () => {
 
   const waitingQueue = queue.filter(q => q.status === 'waiting');
   const finishedQueue = queue.filter(q => q.status === 'served' || q.status === 'skipped').slice().reverse();
+
+  const getServiceBadge = (type: ServiceType) => {
+    switch (type) {
+      case 'Priority': 
+        return <Badge className="bg-orange-500 hover:bg-orange-600 gap-1"><Accessibility size={10} /> Priority</Badge>;
+      case 'Corporate': 
+        return <Badge className="bg-blue-600 hover:bg-blue-700 gap-1"><Building2 size={10} /> Corporate</Badge>;
+      default: 
+        return <Badge variant="outline" className="gap-1"><User size={10} /> General</Badge>;
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6">
@@ -64,14 +70,22 @@ export const StaffDashboard: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="flex flex-col md:flex-row items-center gap-8 py-4">
-              <div className="bg-white/20 backdrop-blur-md rounded-2xl p-8 text-center min-w-[200px] border border-white/30">
+              <div className="bg-white/20 backdrop-blur-md rounded-2xl p-8 text-center min-w-[200px] border border-white/30 relative">
+                {currentCalling?.serviceType === 'Priority' && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                    <Badge className="bg-orange-500 animate-bounce">PRIORITY NEED</Badge>
+                  </div>
+                )}
                 <p className="text-sm font-bold uppercase tracking-widest text-white/80 mb-2">Currently Calling</p>
                 <h2 className="text-6xl font-headline font-black">
                   {currentCalling ? `#${currentCalling.number.toString().padStart(3, '0')}` : '---'}
                 </h2>
-                <p className="mt-2 font-medium opacity-90">
-                  {currentCalling ? currentCalling.name : 'Waiting for next'}
-                </p>
+                <div className="mt-2 flex flex-col items-center gap-1">
+                  <p className="font-medium opacity-90">
+                    {currentCalling ? currentCalling.name : 'Waiting for next'}
+                  </p>
+                  {currentCalling && getServiceBadge(currentCalling.serviceType)}
+                </div>
               </div>
 
               <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
@@ -119,17 +133,23 @@ export const StaffDashboard: React.FC = () => {
               <CardTitle className="text-xl font-headline">Waiting List</CardTitle>
               <CardDescription>{waitingQueue.length} customers in line</CardDescription>
             </div>
-            <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5">
-              Live Updates
-            </Badge>
+            <div className="flex gap-2">
+              <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5">
+                Live Updates
+              </Badge>
+              {waitingQueue.some(q => q.serviceType === 'Priority') && (
+                <Badge className="bg-orange-500 animate-pulse">Priority Waiting</Badge>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="rounded-md border">
+            <div className="rounded-md border overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
                     <TableHead className="w-[100px]">Number</TableHead>
                     <TableHead>Customer</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Wait Time</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
@@ -137,15 +157,22 @@ export const StaffDashboard: React.FC = () => {
                 <TableBody>
                   {waitingQueue.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                      <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                         No customers waiting.
                       </TableCell>
                     </TableRow>
                   ) : (
                     waitingQueue.map((item, idx) => (
-                      <TableRow key={item.id} className={idx === 0 ? "bg-accent/5" : ""}>
+                      <TableRow 
+                        key={item.id} 
+                        className={cn(
+                          item.serviceType === 'Priority' ? "bg-orange-50/50" : "",
+                          idx === 0 ? "border-l-4 border-l-primary" : ""
+                        )}
+                      >
                         <TableCell className="font-bold text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
                         <TableCell className="font-medium">{item.name}</TableCell>
+                        <TableCell>{getServiceBadge(item.serviceType)}</TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {Math.floor((new Date().getTime() - item.joinedAt.getTime()) / 60000)}m
                         </TableCell>
@@ -164,7 +191,7 @@ export const StaffDashboard: React.FC = () => {
         </Card>
       </div>
 
-      {/* Sidebar Analytics/Recent */}
+      {/* Sidebar Stats */}
       <div className="space-y-6">
         <Card className="border-none shadow-md">
           <CardHeader>
@@ -172,30 +199,15 @@ export const StaffDashboard: React.FC = () => {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary/10 rounded text-primary">
-                  <UserPlus size={18} />
-                </div>
-                <span className="text-sm font-medium">Total Joined</span>
-              </div>
-              <span className="text-lg font-bold">{queue.length}</span>
+              <span className="text-sm font-medium">Priority Cases</span>
+              <span className="text-lg font-bold text-orange-600">{queue.filter(q => q.serviceType === 'Priority').length}</span>
             </div>
             <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-500/10 rounded text-green-600">
-                  <CheckCircle2 size={18} />
-                </div>
-                <span className="text-sm font-medium">Served</span>
-              </div>
-              <span className="text-lg font-bold">{queue.filter(q => q.status === 'served').length}</span>
+              <span className="text-sm font-medium">Corporate</span>
+              <span className="text-lg font-bold text-blue-600">{queue.filter(q => q.serviceType === 'Corporate').length}</span>
             </div>
             <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-orange-500/10 rounded text-orange-600">
-                  <Clock size={18} />
-                </div>
-                <span className="text-sm font-medium">Avg. Wait</span>
-              </div>
+              <span className="text-sm font-medium">Avg. Wait</span>
               <span className="text-lg font-bold">12m</span>
             </div>
           </CardContent>
@@ -218,11 +230,11 @@ export const StaffDashboard: React.FC = () => {
                       </div>
                       <div>
                         <p className="text-sm font-bold">#{item.number.toString().padStart(3, '0')}</p>
-                        <p className="text-xs text-muted-foreground">{item.name}</p>
+                        <p className="text-[10px] text-muted-foreground uppercase">{item.serviceType}</p>
                       </div>
                     </div>
                     <Badge variant="ghost" className="text-[10px] text-muted-foreground font-normal">
-                      Served 2m ago
+                      Done
                     </Badge>
                   </div>
                 ))

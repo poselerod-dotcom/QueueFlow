@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Bot, Send, X, MessageCircle, User, Loader2, Sparkles } from "lucide-react";
 import { askAssistant } from '@/ai/flows/assistant-flow';
-import { useQueue } from '@/lib/queue-context';
+import { useQueue, ServiceType } from '@/lib/queue-context';
 import { useRouter } from 'next/navigation';
 
 type Message = {
@@ -50,15 +51,16 @@ export function AIAssistant() {
       setMessages(prev => [...prev, { role: 'model', content: result.reply }]);
 
       if (result.shouldJoinQueue) {
-        // Automatically schedule them
+        const serviceType = (result.suggestedService as ServiceType) || 'General';
+        
         setTimeout(() => {
           setMessages(prev => [...prev, { 
             role: 'model', 
-            content: `I've gone ahead and added you to the queue for ${result.suggestedService || 'General Service'}. Redirecting you to your status page...` 
+            content: `I've gone ahead and added you to our ${serviceType} queue. Redirecting you to your status page...` 
           }]);
           
           setTimeout(() => {
-            const customer = addToQueue("AI Scheduled Customer");
+            const customer = addToQueue("Customer from AI Chat", serviceType);
             router.push(`/status/${customer.id}`);
             setIsOpen(false);
           }, 2000);

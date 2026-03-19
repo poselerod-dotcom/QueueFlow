@@ -1,26 +1,35 @@
+
 "use client"
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQueue } from '@/lib/queue-context';
+import { useQueue, ServiceType } from '@/lib/queue-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CheckCircle2, QrCode, ArrowLeft } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User } from "lucide-react";
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 export default function JoinPage() {
   const [name, setName] = useState('');
+  const [serviceType, setServiceType] = useState<ServiceType>('General');
   const { addToQueue } = useQueue();
   const router = useRouter();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const customer = addToQueue(name);
+    const customer = addToQueue(name, serviceType);
     router.push(`/status/${customer.id}`);
   };
+
+  const services: { id: ServiceType, label: string, icon: any, desc: string }[] = [
+    { id: 'General', label: 'General', icon: User, desc: 'Standard banking' },
+    { id: 'Corporate', label: 'Corporate', icon: Building2, desc: 'Business accounts' },
+    { id: 'Priority', label: 'Priority', icon: Accessibility, desc: 'Assisted service' },
+  ];
 
   return (
     <div className="min-h-screen bg-[#E6F0F8] flex items-center justify-center p-4">
@@ -51,24 +60,43 @@ export default function JoinPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-700 font-bold">Service Type</Label>
-                <div className="grid grid-cols-2 gap-3">
-                  <Button type="button" variant="outline" className="border-primary/20 bg-primary/5 border-primary text-primary font-bold rounded-xl h-14">
-                    General Service
-                  </Button>
-                  <Button type="button" variant="outline" className="border-slate-200 rounded-xl h-14 opacity-50 cursor-not-allowed">
-                    Corporate Banking
-                  </Button>
+                <Label className="text-slate-700 font-bold">Select Service</Label>
+                <div className="grid grid-cols-1 gap-2">
+                  {services.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setServiceType(s.id)}
+                      className={cn(
+                        "flex items-center gap-4 p-4 rounded-xl border-2 transition-all text-left group",
+                        serviceType === s.id 
+                          ? "border-primary bg-primary/5 shadow-inner" 
+                          : "border-slate-100 hover:border-primary/20 bg-slate-50/50"
+                      )}
+                    >
+                      <div className={cn(
+                        "w-10 h-10 rounded-lg flex items-center justify-center transition-colors",
+                        serviceType === s.id ? "bg-primary text-white" : "bg-white text-slate-400 group-hover:text-primary"
+                      )}>
+                        <s.icon size={20} />
+                      </div>
+                      <div>
+                        <p className={cn("font-bold text-sm", serviceType === s.id ? "text-primary" : "text-slate-700")}>{s.label}</p>
+                        <p className="text-xs text-slate-500">{s.desc}</p>
+                      </div>
+                      {serviceType === s.id && <CheckCircle2 className="ml-auto text-primary w-5 h-5" />}
+                    </button>
+                  ))}
                 </div>
               </div>
               <Button type="submit" size="lg" className="w-full h-14 rounded-xl font-bold text-lg shadow-lg shadow-primary/20">
-                Join Now <CheckCircle2 className="ml-2 w-5 h-5" />
+                Join Queue <CheckCircle2 className="ml-2 w-5 h-5" />
               </Button>
             </form>
           </CardContent>
           <CardFooter className="bg-slate-50 flex flex-col gap-4 text-center py-6">
             <p className="text-sm text-slate-500">
-              By joining, you agree to receive browser notifications about your queue status.
+              Need assistance? Use the AI Chat bubble below to join the queue automatically.
             </p>
           </CardFooter>
         </Card>

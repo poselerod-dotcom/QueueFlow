@@ -4,17 +4,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 
+export type ServiceType = 'General' | 'Corporate' | 'Priority';
+
 export type QueueItem = {
   id: string;
   number: number;
   name: string;
+  serviceType: ServiceType;
   status: 'waiting' | 'calling' | 'served' | 'skipped';
   joinedAt: Date;
 };
 
 type QueueContextType = {
   queue: QueueItem[];
-  addToQueue: (name: string) => QueueItem;
+  addToQueue: (name: string, serviceType?: ServiceType) => QueueItem;
   callNext: () => void;
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
@@ -35,7 +38,11 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        setQueue(parsed.queue.map((q: any) => ({ ...q, joinedAt: new Date(q.joinedAt) })));
+        setQueue(parsed.queue.map((q: any) => ({ 
+          ...q, 
+          joinedAt: new Date(q.joinedAt),
+          serviceType: q.serviceType || 'General' 
+        })));
         setNextNumber(parsed.nextNumber);
       } catch (e) {
         console.error("Error loading queue state", e);
@@ -47,11 +54,12 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.setItem('queueflow-state', JSON.stringify({ queue, nextNumber }));
   }, [queue, nextNumber]);
 
-  const addToQueue = (name: string) => {
+  const addToQueue = (name: string, serviceType: ServiceType = 'General') => {
     const newItem: QueueItem = {
       id: Math.random().toString(36).substr(2, 9),
       number: nextNumber,
       name,
+      serviceType,
       status: 'waiting',
       joinedAt: new Date(),
     };
@@ -61,7 +69,10 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = () => {
-    const nextWaiting = queue.find(q => q.status === 'waiting');
+    // Logic: Call Priority first, then others
+    const priorityWaiting = queue.find(q => q.status === 'waiting' && q.serviceType === 'Priority');
+    const nextWaiting = priorityWaiting || queue.find(q => q.status === 'waiting');
+
     if (!nextWaiting) {
       toast({
         title: "Queue Empty",
@@ -78,7 +89,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     toast({
       title: "Calling Next Customer",
-      description: `Now calling Number ${nextWaiting.number}: ${nextWaiting.name}`,
+      description: `Now calling ${nextWaiting.serviceType} Number ${nextWaiting.number}: ${nextWaiting.name}`,
     });
   };
 

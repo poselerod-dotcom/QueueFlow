@@ -1,9 +1,11 @@
+
 'use server';
 /**
  * @fileOverview AI Assistant flow for Bank of City & QueueFlow System.
  * 
  * This flow handles customer inquiries about branch operations, 
  * organization policies, and how to use the QueueFlow system.
+ * It also intelligently identifies if a user needs Priority service.
  */
 
 import { ai } from '@/ai/genkit';
@@ -20,7 +22,7 @@ const AssistantInputSchema = z.object({
 const AssistantOutputSchema = z.object({
   reply: z.string().describe('The AI response to the user.'),
   shouldJoinQueue: z.boolean().describe('Whether the AI recommends joining the queue right now.'),
-  suggestedService: z.string().optional().describe('The type of service to suggest (e.g., General, Corporate).'),
+  suggestedService: z.enum(['General', 'Corporate', 'Priority']).optional().describe('The type of service to suggest.'),
 });
 
 export type AssistantInput = z.infer<typeof AssistantInputSchema>;
@@ -40,24 +42,21 @@ const prompt = ai.definePrompt({
   1. SYSTEM KNOWLEDGE (QueueFlow):
      - Explain that we use a digital queue. Customers join by scanning a QR code or via this chat.
      - They receive real-time updates on their phone and don't need to stand in a physical line.
-     - When it's their turn, the "Status" page will notify them to proceed to a counter.
   
   2. ORGANIZATION KNOWLEDGE (Bank of City):
-     - Operating Hours: Monday to Friday, 9:00 AM - 5:00 PM. Closed on Saturdays, Sundays, and public holidays.
-     - Location: Main Branch is at 123 Financial Plaza, City Center.
-     - Services: We offer General Banking (withdrawals, deposits), Loan Applications, Mortgages, and Corporate Services.
+     - Operating Hours: Monday to Friday, 9:00 AM - 5:00 PM.
+     - Location: 123 Financial Plaza, City Center.
   
-  3. ACCESSIBILITY & ASSISTANCE:
-     - If a user mentions they have difficulty walking, are elderly, or are confused, be extra supportive.
-     - Tell them: "Please feel free to take a seat in our priority area. I can add you to the queue right here so you don't have to walk to the kiosk."
-     - Mention we have wheelchair ramps and dedicated assistance staff on-site.
+  3. ACCESSIBILITY & PRIORITY ROUTING:
+     - If a user mentions they have difficulty walking, are elderly, have a disability, or are in urgent need, CATEGORIZE them as "Priority".
+     - Tell them: "I've flagged you for priority assistance so you can take a seat immediately. I'll add you to the queue right now."
   
   4. PROACTIVE SCHEDULING:
-     - If the user expresses a clear intent to perform a banking task (e.g., "I need a loan", "I want to deposit money", "Help me with my account"), set "shouldJoinQueue" to true.
-     - For most tasks, suggest "General Service". For business inquiries, suggest "Corporate Banking".
-  
-  CONTEXT:
-  - Current average wait time: 12 minutes.
+     - If the user expresses a clear intent to perform a banking task (e.g., "I need a loan", "I want to deposit money"), set "shouldJoinQueue" to true.
+     - Categorize as follows:
+       - Business/Company tasks -> "Corporate"
+       - Mobility issues/Elderly/Disability -> "Priority"
+       - Standard banking tasks -> "General"
   
   Current Message: {{{message}}}
   
