@@ -3,7 +3,7 @@
 import React from 'react';
 import { useQueue } from '@/lib/queue-context';
 import { StaffDashboard } from '@/components/queue/StaffDashboard';
-import { ArrowLeft, Settings, Bell, Search, User } from 'lucide-react';
+import { ArrowLeft, Settings, Bell, Search, User, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,9 @@ export default function StaffPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" asChild className="hidden md:flex text-slate-500 hover:text-primary gap-2">
+            <Link href="/admin"><ShieldCheck size={16} /> Admin Dashboard</Link>
+          </Button>
           <div className="relative hidden lg:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input 

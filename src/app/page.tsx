@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, LayoutDashboard, QrCode, ArrowRight, Clock } from "lucide-react";
+import { Users, LayoutDashboard, QrCode, ArrowRight, Clock, ShieldCheck } from "lucide-react";
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 
@@ -19,7 +19,10 @@ export default function Home() {
           </div>
           <div className="hidden md:flex gap-6">
             <Link href="#features" className="text-sm font-medium text-muted-foreground hover:text-primary">Features</Link>
-            <Link href="#how-it-works" className="text-sm font-medium text-muted-foreground hover:text-primary">How it Works</Link>
+            <Link href="/staff" className="text-sm font-medium text-muted-foreground hover:text-primary">Staff Portal</Link>
+            <Link href="/admin" className="text-sm font-medium text-muted-foreground hover:text-primary flex items-center gap-1">
+              <ShieldCheck size={14} /> Admin
+            </Link>
           </div>
           <Button asChild size="sm" className="rounded-full px-6">
             <Link href="/join">Get Started</Link>
@@ -50,7 +53,10 @@ export default function Home() {
                 <Link href="/join">Join a Queue <ArrowRight className="ml-2 w-5 h-5" /></Link>
               </Button>
               <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg font-bold rounded-xl bg-white border-primary/20 hover:bg-slate-50">
-                <Link href="/staff"><LayoutDashboard className="mr-2 w-5 h-5" /> Staff Dashboard</Link>
+                <Link href="/staff"><LayoutDashboard className="mr-2 w-5 h-5" /> Staff</Link>
+              </Button>
+              <Button asChild variant="ghost" size="lg" className="h-14 px-4 text-slate-500 hover:text-primary hover:bg-primary/5 font-bold">
+                <Link href="/admin">Admin Center</Link>
               </Button>
             </div>
           </div>
