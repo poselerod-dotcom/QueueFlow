@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, LayoutDashboard, QrCode, ArrowRight, Clock, ShieldCheck } from "lucide-react";
+import { Users, LayoutDashboard, QrCode, ArrowRight, Clock, RefreshCcw } from "lucide-react";
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 
@@ -20,9 +20,6 @@ export default function Home() {
           <div className="hidden md:flex gap-6">
             <Link href="#features" className="text-sm font-medium text-muted-foreground hover:text-primary">Features</Link>
             <Link href="/staff" className="text-sm font-medium text-muted-foreground hover:text-primary">Staff Portal</Link>
-            <Link href="/admin" className="text-sm font-medium text-muted-foreground hover:text-primary flex items-center gap-1">
-              <ShieldCheck size={14} /> Admin
-            </Link>
           </div>
           <Button asChild size="sm" className="rounded-full px-6">
             <Link href="/join">Get Started</Link>
@@ -54,9 +51,6 @@ export default function Home() {
               </Button>
               <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg font-bold rounded-xl bg-white border-primary/20 hover:bg-slate-50">
                 <Link href="/staff"><LayoutDashboard className="mr-2 w-5 h-5" /> Staff</Link>
-              </Button>
-              <Button asChild variant="ghost" size="lg" className="h-14 px-4 text-slate-500 hover:text-primary hover:bg-primary/5 font-bold">
-                <Link href="/admin">Admin Center</Link>
               </Button>
             </div>
           </div>
@@ -145,22 +139,3 @@ export default function Home() {
     </div>
   );
 }
-
-const RefreshCcw = ({ className }: { className?: string }) => (
-  <svg 
-    xmlns="http://www.w3.org/2000/svg" 
-    width="24" height="24" 
-    viewBox="0 0 24 24" 
-    fill="none" 
-    stroke="currentColor" 
-    strokeWidth="2" 
-    strokeLinecap="round" 
-    strokeLinejoin="round" 
-    className={className}
-  >
-    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-    <path d="M3 3v5h5"/>
-    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-    <path d="M16 16h5v5"/>
-  </svg>
-);
