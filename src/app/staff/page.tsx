@@ -1,14 +1,27 @@
+
 "use client"
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQueue } from '@/lib/queue-context';
 import { StaffDashboard } from '@/components/queue/StaffDashboard';
-import { Settings, Bell, Search, User, ShieldCheck, RefreshCcw, ArrowLeft } from 'lucide-react';
+import { Settings, Bell, Search, User, ShieldCheck, RefreshCcw, ArrowLeft, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function StaffPage() {
+  const { staff } = useQueue();
+  // Find current session staff - this is simplified for local state
+  const currentStaff = staff[staff.length - 1];
+
   return (
     <div className="min-h-screen bg-[#E6F0F8]">
       {/* Top bar */}
@@ -30,29 +43,41 @@ export default function StaffPage() {
           <Button variant="ghost" size="sm" asChild className="hidden md:flex text-slate-500 hover:text-primary gap-2">
             <Link href="/portal"><ArrowLeft size={16} /> Exit to Portal</Link>
           </Button>
-          <div className="relative hidden lg:block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input 
-              className="pl-9 h-9 w-64 bg-slate-50 border-none rounded-lg text-sm" 
-              placeholder="Find customer number..." 
-            />
-          </div>
-          <Button variant="ghost" size="icon" className="text-slate-500 relative">
-            <Bell size={20} />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border-2 border-white" />
-          </Button>
-          <Button variant="ghost" size="icon" className="text-slate-500">
-            <Settings size={20} />
-          </Button>
-          <div className="flex items-center gap-2 ml-2 pl-4 border-l">
-            <div className="text-right hidden sm:block">
-              <p className="text-xs font-bold text-slate-900 leading-none">Desk Mode</p>
-              <p className="text-[10px] text-primary font-bold uppercase tracking-tighter mt-1">Authorized</p>
-            </div>
-            <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
-              <User size={18} />
-            </div>
-          </div>
+          
+          <div className="h-8 w-px bg-slate-100 mx-2" />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="flex items-center gap-3 px-2 h-10 hover:bg-slate-50">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                  <User size={18} />
+                </div>
+                <div className="text-left hidden sm:block">
+                  <p className="text-xs font-bold text-slate-900 leading-none">{currentStaff?.name || 'Staff Member'}</p>
+                  <p className="text-[10px] text-primary font-bold uppercase tracking-tighter mt-1">Counter {currentStaff?.counter || '--'}</p>
+                </div>
+                <ChevronDown size={14} className="text-slate-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl shadow-xl border-slate-200">
+              <DropdownMenuLabel>Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href={currentStaff ? `/profile/${currentStaff.name}` : '#'} className="cursor-pointer">
+                  <User className="mr-2 h-4 w-4" /> View My Profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/portal" className="cursor-pointer">
+                  <RefreshCcw className="mr-2 h-4 w-4" /> Switch Workspace
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive cursor-pointer">
+                <Settings className="mr-2 h-4 w-4" /> Settings
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 

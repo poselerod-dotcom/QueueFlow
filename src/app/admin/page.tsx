@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -16,7 +17,8 @@ import {
   Zap,
   ShieldAlert,
   Search,
-  ArrowLeft
+  ArrowLeft,
+  ChevronRight
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -85,14 +87,13 @@ export default function AdminPage() {
         </div>
         <div className="flex gap-3">
           <Button variant="outline" size="sm" asChild className="rounded-xl font-bold">
-            <Link href="/portal">Personnel Hub</Link>
+            <Link href="/profile/Admin">My Profile</Link>
           </Button>
           <Button variant="ghost" onClick={() => setIsAuthenticated(false)} className="text-destructive font-bold">Logout</Button>
         </div>
       </nav>
 
       <main className="max-w-[1600px] mx-auto p-8 space-y-8">
-        {/* Real-time Tracking HUD */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card className="border-none shadow-sm bg-white border-l-4 border-l-primary">
             <CardContent className="p-6">
@@ -194,7 +195,13 @@ export default function AdminPage() {
                           <div className="bg-primary/5 p-3 rounded-xl flex items-center justify-between">
                             <div>
                               <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Staff Assignment</p>
-                              <p className="text-sm font-bold text-slate-800">{item.assignedStaff || 'Unassigned'}</p>
+                              {item.assignedStaff ? (
+                                <Link href={`/profile/${item.assignedStaff}`} className="text-sm font-bold text-slate-800 hover:text-primary transition-colors flex items-center gap-1">
+                                  {item.assignedStaff} <ChevronRight size={14} />
+                                </Link>
+                              ) : (
+                                <p className="text-sm font-bold text-slate-400">Unassigned</p>
+                              )}
                             </div>
                             {item.assignedCounter && (
                               <Badge variant="outline" className="bg-white border-primary/20 text-primary font-bold">Counter {item.assignedCounter}</Badge>
@@ -221,9 +228,9 @@ export default function AdminPage() {
                   <p className="text-xs text-slate-500 italic">No staff currently online.</p>
                 ) : (
                   activeStaff.map(s => (
-                    <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-800 border border-slate-700">
+                    <Link key={s.id} href={`/profile/${s.name}`} className="flex items-center justify-between p-3 rounded-xl bg-slate-800 border border-slate-700 hover:border-primary transition-all group">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
                           <Zap size={14} />
                         </div>
                         <div>
@@ -231,8 +238,8 @@ export default function AdminPage() {
                           <p className="text-[10px] text-slate-400 uppercase tracking-widest">Desk {s.counter}</p>
                         </div>
                       </div>
-                      <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px]">Active</Badge>
-                    </div>
+                      <ChevronRight size={16} className="text-slate-600 group-hover:text-white" />
+                    </Link>
                   ))
                 )}
               </CardContent>
