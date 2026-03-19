@@ -15,27 +15,37 @@ export type QueueItem = {
   status: 'waiting' | 'calling' | 'served' | 'skipped';
   joinedAt: Date;
   servedAt?: Date;
+  assignedStaff?: string;
+  assignedCounter?: string;
+};
+
+export type StaffMember = {
+  id: string;
+  name: string;
+  counter: string;
+  status: 'online' | 'offline';
 };
 
 type QueueContextType = {
   queue: QueueItem[];
+  staff: StaffMember[];
   addToQueue: (name: string, serviceType?: ServiceType, situation?: string) => QueueItem;
-  callNext: () => void;
+  callNext: (staffName: string, counter: string) => void;
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
   markServed: (id: string) => void;
   currentCalling: QueueItem | null;
   getQueuePosition: (id: string) => number;
+  updateStaffStatus: (staff: StaffMember) => void;
 };
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
 
-export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const QueueProvider: React.FC<{ children: React.Node }> = ({ children }) => {
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
 
-  // For this prototype, we'll continue using localStorage but structure it for "real-time" simulation
-  // In a production app, this would use Firestore onSnapshot
   useEffect(() => {
     const saved = localStorage.getItem('queueflow-state');
     if (saved) {
@@ -44,16 +54,15 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setQueue(parsed.queue.map((q: any) => ({ 
           ...q, 
           joinedAt: new Date(q.joinedAt),
-          servedAt: q.servedAt ? new Date(q.servedAt) : undefined,
-          serviceType: q.serviceType || 'General' 
+          servedAt: q.servedAt ? new Date(q.servedAt) : undefined
         })));
+        setStaff(parsed.staff || []);
         setNextNumber(parsed.nextNumber);
       } catch (e) {
         console.error("Error loading queue state", e);
       }
     }
 
-    // Simulate real-time updates across tabs
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'queueflow-state' && e.newValue) {
         const parsed = JSON.parse(e.newValue);
@@ -62,6 +71,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           joinedAt: new Date(q.joinedAt),
           servedAt: q.servedAt ? new Date(q.servedAt) : undefined
         })));
+        setStaff(parsed.staff || []);
         setNextNumber(parsed.nextNumber);
       }
     };
@@ -70,8 +80,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('queueflow-state', JSON.stringify({ queue, nextNumber }));
-  }, [queue, nextNumber]);
+    localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
+  }, [queue, staff, nextNumber]);
 
   const addToQueue = (name: string, serviceType: ServiceType = 'General', situation?: string) => {
     const newItem: QueueItem = {
@@ -88,27 +98,29 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return newItem;
   };
 
-  const callNext = () => {
+  const callNext = (staffName: string, counter: string) => {
     const priorityWaiting = queue.find(q => q.status === 'waiting' && q.serviceType === 'Priority');
     const nextWaiting = priorityWaiting || queue.find(q => q.status === 'waiting');
 
     if (!nextWaiting) {
-      toast({
-        title: "Queue Empty",
-        description: "There are no customers waiting.",
-      });
+      toast({ title: "Queue Empty", description: "There are no customers waiting." });
       return;
     }
 
     setQueue(prev => prev.map(q => {
       if (q.status === 'calling') return { ...q, status: 'served', servedAt: new Date() };
-      if (q.id === nextWaiting.id) return { ...q, status: 'calling' };
+      if (q.id === nextWaiting.id) return { 
+        ...q, 
+        status: 'calling', 
+        assignedStaff: staffName, 
+        assignedCounter: counter 
+      };
       return q;
     }));
 
     toast({
       title: "Calling Next Customer",
-      description: `Now calling ${nextWaiting.serviceType} #${nextWaiting.number.toString().padStart(3, '0')}`,
+      description: `Now calling ${nextWaiting.serviceType} #${nextWaiting.number.toString().padStart(3, '0')} to Counter ${counter}`,
     });
   };
 
@@ -117,14 +129,21 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const recallCurrent = (id: string) => {
-    toast({
-      title: "Recalling Customer",
-      description: "Paging customer to the service counter again.",
-    });
+    toast({ title: "Recalling Customer", description: "Paging customer to the service counter again." });
   };
 
   const markServed = (id: string) => {
     setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served', servedAt: new Date() } : q));
+  };
+
+  const updateStaffStatus = (newStaff: StaffMember) => {
+    setStaff(prev => {
+      const existing = prev.find(s => s.id === newStaff.id);
+      if (existing) {
+        return prev.map(s => s.id === newStaff.id ? newStaff : s);
+      }
+      return [...prev, newStaff];
+    });
   };
 
   const currentCalling = queue.find(q => q.status === 'calling') || null;
@@ -132,7 +151,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const getQueuePosition = (id: string) => {
     const item = queue.find(q => q.id === id);
     if (!item || item.status !== 'waiting') return -1;
-    
     const waitingItems = queue.filter(q => q.status === 'waiting');
     return waitingItems.findIndex(q => q.id === id) + 1;
   };
@@ -140,13 +158,15 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <QueueContext.Provider value={{ 
       queue, 
+      staff,
       addToQueue, 
       callNext, 
       skipCurrent, 
       recallCurrent, 
       markServed, 
       currentCalling,
-      getQueuePosition
+      getQueuePosition,
+      updateStaffStatus
     }}>
       {children}
     </QueueContext.Provider>

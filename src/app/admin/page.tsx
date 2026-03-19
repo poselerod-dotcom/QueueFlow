@@ -1,140 +1,178 @@
 
 "use client"
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQueue } from '@/lib/queue-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
   Users, 
-  Clock, 
-  TrendingUp, 
   Activity, 
   Accessibility, 
   Building2, 
   AlertCircle,
   BarChart3,
-  Calendar,
-  LayoutDashboard
+  LayoutDashboard,
+  UserCheck,
+  Zap,
+  ShieldAlert,
+  Search
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import Link from 'next/link';
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import Link from 'next/link';
 
 export default function AdminPage() {
-  const { queue } = useQueue();
+  const { queue, staff } = useQueue();
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [passkey, setPasskey] = useState('');
 
-  const totalServed = queue.filter(q => q.status === 'served').length;
-  const waitingCount = queue.filter(q => q.status === 'waiting').length;
-  const priorityCount = queue.filter(q => q.serviceType === 'Priority' && q.status === 'waiting').length;
+  // Simple passkey for prototype security as requested "private for authorities"
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passkey === 'admin123') setIsAuthenticated(true);
+    else alert('Incorrect Passkey');
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md border-slate-800 bg-slate-900 text-white shadow-2xl">
+          <CardHeader className="text-center space-y-4">
+            <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-primary/20">
+              <ShieldAlert size={32} />
+            </div>
+            <CardTitle className="text-2xl font-headline">Authority Access Required</CardTitle>
+            <CardDescription className="text-slate-400">Please enter the admin passkey to enter the Control Center.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <Input 
+                type="password" 
+                placeholder="Enter Passkey" 
+                value={passkey}
+                onChange={(e) => setPasskey(e.target.value)}
+                className="bg-slate-800 border-slate-700 text-white h-12 rounded-xl text-center text-xl tracking-widest"
+              />
+              <Button type="submit" className="w-full h-12 rounded-xl font-bold bg-primary hover:bg-primary/90">
+                Enter Dashboard
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const activeStaff = staff.filter(s => s.status === 'online');
   const situations = queue.filter(q => q.situation).slice().reverse();
+  const priorityWaiting = queue.filter(q => q.serviceType === 'Priority' && q.status === 'waiting').length;
 
   return (
     <div className="min-h-screen bg-slate-50">
       <nav className="bg-white border-b px-8 h-20 flex items-center justify-between sticky top-0 z-50 shadow-sm">
         <div className="flex items-center gap-4">
-          <div className="bg-primary p-2 rounded-xl">
+          <div className="bg-slate-900 p-2 rounded-xl">
             <LayoutDashboard className="text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-headline font-bold text-slate-900">Admin Control Center</h1>
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">System Overview & Situation Tracker</p>
+            <h1 className="text-xl font-headline font-bold text-slate-900 tracking-tight">System Tracker</h1>
+            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-[0.2em]">Administrative Headquarters</p>
           </div>
         </div>
-        <div className="flex gap-4">
-          <Button variant="outline" asChild>
-            <Link href="/staff">Staff Dashboard</Link>
+        <div className="flex gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl font-bold">
+            <Link href="/staff">Staff Portal</Link>
           </Button>
-          <Button asChild>
-            <Link href="/">Public View</Link>
-          </Button>
+          <Button variant="ghost" onClick={() => setIsAuthenticated(false)} className="text-destructive font-bold">Logout</Button>
         </div>
       </nav>
 
       <main className="max-w-[1600px] mx-auto p-8 space-y-8">
-        {/* KPI Row */}
+        {/* Real-time Tracking HUD */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="border-none shadow-md overflow-hidden bg-white">
+          <Card className="border-none shadow-sm bg-white border-l-4 border-l-primary">
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-4">
-                <div className="bg-blue-50 p-3 rounded-2xl text-blue-600">
-                  <Users size={24} />
+                <div className="bg-blue-50 p-2.5 rounded-xl text-blue-600">
+                  <Users size={20} />
                 </div>
-                <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50">+12%</Badge>
+                <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none">Total: {queue.length}</Badge>
               </div>
-              <h3 className="text-3xl font-headline font-black text-slate-900">{queue.length}</h3>
-              <p className="text-sm font-bold text-slate-500 uppercase">Total Visits Today</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Traffic</p>
+              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">248</h3>
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-md overflow-hidden bg-white">
+          <Card className="border-none shadow-sm bg-white border-l-4 border-l-orange-500">
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-4">
-                <div className="bg-orange-50 p-3 rounded-2xl text-orange-600">
-                  <Activity size={24} />
+                <div className="bg-orange-50 p-2.5 rounded-xl text-orange-600">
+                  <Accessibility size={20} />
                 </div>
-                <Badge variant="secondary" className="bg-orange-500 text-white">{priorityCount} Waiting</Badge>
+                <Badge className="bg-orange-500 text-white border-none">{priorityWaiting} Waiting</Badge>
               </div>
-              <h3 className="text-3xl font-headline font-black text-slate-900">{priorityCount}</h3>
-              <p className="text-sm font-bold text-slate-500 uppercase">Priority Situations</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Priority Cases</p>
+              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">{priorityWaiting}</h3>
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-md overflow-hidden bg-white">
+          <Card className="border-none shadow-sm bg-white border-l-4 border-l-green-500">
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-4">
-                <div className="bg-green-50 p-3 rounded-2xl text-green-600">
-                  <TrendingUp size={24} />
+                <div className="bg-green-50 p-2.5 rounded-xl text-green-600">
+                  <UserCheck size={20} />
                 </div>
               </div>
-              <h3 className="text-3xl font-headline font-black text-slate-900">{totalServed}</h3>
-              <p className="text-sm font-bold text-slate-500 uppercase">Served Successfully</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Online Staff</p>
+              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">{activeStaff.length}</h3>
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-md overflow-hidden bg-white">
+          <Card className="border-none shadow-sm bg-white border-l-4 border-l-purple-600">
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-4">
-                <div className="bg-purple-50 p-3 rounded-2xl text-purple-600">
-                  <Clock size={24} />
+                <div className="bg-purple-50 p-2.5 rounded-xl text-purple-600">
+                  <Zap size={20} />
                 </div>
               </div>
-              <h3 className="text-3xl font-headline font-black text-slate-900">8.4m</h3>
-              <p className="text-sm font-bold text-slate-500 uppercase">Avg. Service Time</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">System Efficiency</p>
+              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">94%</h3>
             </CardContent>
           </Card>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Situation Tracker Feed */}
-          <Card className="lg:col-span-2 border-none shadow-xl bg-white flex flex-col h-[700px]">
-            <CardHeader className="border-b pb-6">
+          {/* Detailed Situation Tracker */}
+          <Card className="lg:col-span-2 border-none shadow-xl bg-white flex flex-col min-h-[600px]">
+            <CardHeader className="border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-2xl font-headline">Live Situation Tracker</CardTitle>
-                  <CardDescription>Real-time AI alerts for customer needs</CardDescription>
+                  <CardTitle className="text-xl font-headline">Live Aspect Tracking</CardTitle>
+                  <CardDescription>AI-Categorized customer situations & staff assignments</CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-3 w-3 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Live Feed</span>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                  <Input placeholder="Filter situations..." className="pl-9 h-9 w-48 rounded-lg bg-white" />
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0 flex-1 overflow-hidden">
-              <ScrollArea className="h-full p-6">
-                <div className="space-y-6">
+            <CardContent className="p-0 flex-1">
+              <ScrollArea className="h-full">
+                <div className="p-6 space-y-6">
                   {situations.length === 0 ? (
-                    <div className="h-64 flex flex-col items-center justify-center text-slate-400 gap-4">
-                      <AlertCircle size={48} className="opacity-20" />
-                      <p className="font-medium">No situations reported yet.</p>
+                    <div className="h-64 flex flex-col items-center justify-center text-slate-400 opacity-50">
+                      <AlertCircle size={48} className="mb-4" />
+                      <p className="font-bold">No situations currently tracked.</p>
                     </div>
                   ) : (
                     situations.map((item) => (
-                      <div key={item.id} className="group relative pl-8 border-l-2 border-slate-100 hover:border-primary transition-colors pb-6">
-                        <div className="absolute left-[-9px] top-0 w-4 h-4 rounded-full bg-white border-2 border-slate-200 group-hover:border-primary group-hover:bg-primary transition-all" />
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                      <div key={item.id} className="group p-5 rounded-2xl border border-slate-100 hover:border-primary/50 transition-all bg-white hover:shadow-md">
+                        <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center gap-3">
-                            <span className="text-xs font-black text-primary uppercase">#{item.number.toString().padStart(3, '0')}</span>
+                            <span className="text-lg font-black text-primary font-headline">#{item.number.toString().padStart(3, '0')}</span>
+                            <div className="h-4 w-px bg-slate-200" />
                             <h4 className="font-bold text-slate-900">{item.name}</h4>
                             {item.serviceType === 'Priority' ? (
                               <Badge className="bg-orange-500 border-none"><Accessibility size={12} className="mr-1" /> Priority</Badge>
@@ -142,19 +180,24 @@ export default function AdminPage() {
                               <Badge className="bg-blue-600 border-none"><Building2 size={12} className="mr-1" /> Corporate</Badge>
                             ) : null}
                           </div>
-                          <span className="text-xs font-medium text-slate-400">
-                            {new Date(item.joinedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
+                            <Activity size={12} /> {item.status === 'calling' ? 'In Progress' : item.status === 'waiting' ? 'Pending' : 'Completed'}
                           </span>
                         </div>
-                        <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 group-hover:border-primary/20 group-hover:bg-primary/5 transition-all">
-                          <div className="flex items-start gap-3">
-                            <div className="bg-white p-2 rounded-xl shadow-sm text-primary">
-                              <Activity size={16} />
-                            </div>
+                        
+                        <div className="grid md:grid-cols-2 gap-4">
+                          <div className="bg-slate-50 p-3 rounded-xl">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">AI Context</p>
+                            <p className="text-sm text-slate-700 font-medium italic">"{item.situation}"</p>
+                          </div>
+                          <div className="bg-primary/5 p-3 rounded-xl flex items-center justify-between">
                             <div>
-                              <p className="text-sm font-bold text-slate-500 uppercase tracking-tighter mb-1">AI Detected Situation:</p>
-                              <p className="text-slate-800 font-medium">{item.situation}</p>
+                              <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Staff Assignment</p>
+                              <p className="text-sm font-bold text-slate-800">{item.assignedStaff || 'Unassigned'}</p>
                             </div>
+                            {item.assignedCounter && (
+                              <Badge variant="outline" className="bg-white border-primary/20 text-primary font-bold">Counter {item.assignedCounter}</Badge>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -165,44 +208,60 @@ export default function AdminPage() {
             </CardContent>
           </Card>
 
-          {/* Sidebar Analytics */}
-          <div className="space-y-8">
-            <Card className="border-none shadow-xl bg-white overflow-hidden">
-              <CardHeader className="bg-slate-900 text-white pb-8">
-                <CardTitle className="text-xl font-headline flex items-center gap-2">
-                  <BarChart3 size={20} /> Service Volume
+          {/* Sidebar Tracking Stats */}
+          <div className="space-y-6">
+            <Card className="border-none shadow-xl bg-slate-900 text-white">
+              <CardHeader>
+                <CardTitle className="text-lg font-headline flex items-center gap-2">
+                  <UserCheck size={20} className="text-primary" /> Active Staff Tracker
                 </CardTitle>
-                <CardDescription className="text-slate-400">Distribution of customers</CardDescription>
               </CardHeader>
-              <CardContent className="pt-8 space-y-6">
-                {[
-                  { label: 'General', count: queue.filter(q => q.serviceType === 'General').length, color: 'bg-slate-200' },
-                  { label: 'Corporate', count: queue.filter(q => q.serviceType === 'Corporate').length, color: 'bg-blue-600' },
-                  { label: 'Priority', count: queue.filter(q => q.serviceType === 'Priority').length, color: 'bg-orange-500' },
-                ].map((s) => (
-                  <div key={s.label} className="space-y-2">
-                    <div className="flex justify-between items-end">
-                      <span className="text-sm font-bold text-slate-700">{s.label}</span>
-                      <span className="text-xs font-black">{s.count} users</span>
+              <CardContent className="space-y-4">
+                {activeStaff.length === 0 ? (
+                  <p className="text-xs text-slate-500 italic">No staff currently online.</p>
+                ) : (
+                  activeStaff.map(s => (
+                    <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-800 border border-slate-700">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+                          <Zap size={14} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold">{s.name}</p>
+                          <p className="text-[10px] text-slate-400 uppercase tracking-widest">Desk {s.counter}</p>
+                        </div>
+                      </div>
+                      <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px]">Active</Badge>
                     </div>
-                    <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-xl bg-white overflow-hidden">
+              <CardHeader className="bg-primary text-white">
+                <CardTitle className="text-lg font-headline">Aspect Distribution</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-6 space-y-4">
+                {[
+                  { label: 'Mobility/Disability', val: queue.filter(q => q.serviceType === 'Priority').length },
+                  { label: 'Business/Corporate', val: queue.filter(q => q.serviceType === 'Corporate').length },
+                  { label: 'General Banking', val: queue.filter(q => q.serviceType === 'General').length },
+                ].map((stat, i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="flex justify-between text-xs font-bold uppercase tracking-tighter">
+                      <span>{stat.label}</span>
+                      <span className="text-primary">{stat.val} cases</span>
+                    </div>
+                    <div className="h-2 bg-slate-100 rounded-full">
                       <div 
-                        className={`h-full ${s.color} transition-all duration-1000`} 
-                        style={{ width: `${queue.length > 0 ? (s.count / queue.length) * 100 : 0}%` }}
+                        className="h-full bg-primary rounded-full transition-all duration-1000" 
+                        style={{ width: `${queue.length > 0 ? (stat.val / queue.length) * 100 : 0}%` }} 
                       />
                     </div>
                   </div>
                 ))}
               </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-xl bg-gradient-to-br from-primary to-blue-700 text-white p-8">
-              <Calendar className="mb-4 opacity-50" size={40} />
-              <h3 className="text-2xl font-headline font-bold mb-2">Weekly Summary</h3>
-              <p className="text-white/80 text-sm mb-6">Your organization is operating at 94% efficiency today compared to last week.</p>
-              <Button className="w-full bg-white text-primary hover:bg-slate-100 font-bold h-12 rounded-xl">
-                Download Report
-              </Button>
             </Card>
           </div>
         </div>
