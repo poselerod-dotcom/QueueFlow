@@ -20,7 +20,7 @@ export function AIAssistant() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'model', content: "Hello! I'm your QueueFlow assistant. How can I help you today? If you're having trouble walking or need specific help, just let me know." }
+    { role: 'model', content: "Hello! I'm your Branch Concierge. How can I assist you today? If you need priority seating or have difficulty walking, please let me know." }
   ]);
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -52,22 +52,23 @@ export function AIAssistant() {
 
       if (result.shouldJoinQueue) {
         const serviceType = (result.suggestedService as ServiceType) || 'General';
+        const situation = result.situationSummary || "Customer from AI Chat";
         
         setTimeout(() => {
           setMessages(prev => [...prev, { 
             role: 'model', 
-            content: `I've gone ahead and added you to our ${serviceType} queue. Redirecting you to your status page...` 
+            content: `I've added you to our ${serviceType} queue. I've also notified our staff: "${situation}".` 
           }]);
           
           setTimeout(() => {
-            const customer = addToQueue("Customer from AI Chat", serviceType);
+            const customer = addToQueue(messages.find(m => m.role === 'user')?.content.substring(0, 15) || "AI Customer", serviceType, situation);
             router.push(`/status/${customer.id}`);
             setIsOpen(false);
-          }, 2000);
+          }, 2500);
         }, 1000);
       }
     } catch (error) {
-      setMessages(prev => [...prev, { role: 'model', content: "I'm sorry, I'm having a bit of trouble connecting right now. Please try again later." }]);
+      setMessages(prev => [...prev, { role: 'model', content: "I'm sorry, I'm having trouble connecting. Please try again." }]);
     } finally {
       setIsLoading(false);
     }
@@ -83,17 +84,17 @@ export function AIAssistant() {
           <MessageCircle className="w-7 h-7 group-hover:rotate-12 transition-transform" />
         </Button>
       ) : (
-        <Card className="w-[350px] sm:w-[400px] h-[500px] flex flex-col shadow-2xl border-primary/20 animate-in slide-in-from-bottom-4 duration-300">
+        <Card className="w-[350px] sm:w-[400px] h-[550px] flex flex-col shadow-2xl border-primary/20 animate-in slide-in-from-bottom-4 duration-300">
           <CardHeader className="bg-primary text-white p-4 flex flex-row items-center justify-between rounded-t-xl">
             <div className="flex items-center gap-2">
               <div className="bg-white/20 p-1.5 rounded-lg">
                 <Bot size={20} />
               </div>
               <div>
-                <CardTitle className="text-sm font-bold">Branch Concierge</CardTitle>
+                <CardTitle className="text-sm font-bold">QueueFlow Concierge</CardTitle>
                 <div className="flex items-center gap-1 text-[10px] opacity-80">
                   <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
-                  AI Assistant Online
+                  Real-time Situation Tracker
                 </div>
               </div>
             </div>
@@ -107,7 +108,7 @@ export function AIAssistant() {
               <div className="space-y-4">
                 {messages.map((msg, i) => (
                   <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[80%] rounded-2xl p-3 text-sm shadow-sm ${
+                    <div className={`max-w-[85%] rounded-2xl p-3 text-sm shadow-sm ${
                       msg.role === 'user' 
                         ? 'bg-primary text-white rounded-tr-none' 
                         : 'bg-white text-slate-800 rounded-tl-none border border-slate-100'
@@ -126,7 +127,7 @@ export function AIAssistant() {
                   <div className="flex justify-start">
                     <div className="bg-white border border-slate-100 rounded-2xl p-3 shadow-sm rounded-tl-none flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                      <span className="text-xs text-slate-500">Thinking...</span>
+                      <span className="text-xs text-slate-500">Processing situation...</span>
                     </div>
                   </div>
                 )}
@@ -138,7 +139,7 @@ export function AIAssistant() {
           <CardFooter className="p-3 border-t bg-white rounded-b-xl">
             <div className="flex w-full gap-2">
               <Input 
-                placeholder="Type your question..." 
+                placeholder="How can we help you today?" 
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}

@@ -11,13 +11,15 @@ export type QueueItem = {
   number: number;
   name: string;
   serviceType: ServiceType;
+  situation?: string;
   status: 'waiting' | 'calling' | 'served' | 'skipped';
   joinedAt: Date;
+  servedAt?: Date;
 };
 
 type QueueContextType = {
   queue: QueueItem[];
-  addToQueue: (name: string, serviceType?: ServiceType) => QueueItem;
+  addToQueue: (name: string, serviceType?: ServiceType, situation?: string) => QueueItem;
   callNext: () => void;
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
@@ -32,7 +34,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
 
-  // Load from local storage for demo persistence
+  // For this prototype, we'll continue using localStorage but structure it for "real-time" simulation
+  // In a production app, this would use Firestore onSnapshot
   useEffect(() => {
     const saved = localStorage.getItem('queueflow-state');
     if (saved) {
@@ -41,6 +44,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setQueue(parsed.queue.map((q: any) => ({ 
           ...q, 
           joinedAt: new Date(q.joinedAt),
+          servedAt: q.servedAt ? new Date(q.servedAt) : undefined,
           serviceType: q.serviceType || 'General' 
         })));
         setNextNumber(parsed.nextNumber);
@@ -48,18 +52,34 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error("Error loading queue state", e);
       }
     }
+
+    // Simulate real-time updates across tabs
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'queueflow-state' && e.newValue) {
+        const parsed = JSON.parse(e.newValue);
+        setQueue(parsed.queue.map((q: any) => ({ 
+          ...q, 
+          joinedAt: new Date(q.joinedAt),
+          servedAt: q.servedAt ? new Date(q.servedAt) : undefined
+        })));
+        setNextNumber(parsed.nextNumber);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   useEffect(() => {
     localStorage.setItem('queueflow-state', JSON.stringify({ queue, nextNumber }));
   }, [queue, nextNumber]);
 
-  const addToQueue = (name: string, serviceType: ServiceType = 'General') => {
+  const addToQueue = (name: string, serviceType: ServiceType = 'General', situation?: string) => {
     const newItem: QueueItem = {
       id: Math.random().toString(36).substr(2, 9),
       number: nextNumber,
       name,
       serviceType,
+      situation,
       status: 'waiting',
       joinedAt: new Date(),
     };
@@ -69,27 +89,26 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = () => {
-    // Logic: Call Priority first, then others
     const priorityWaiting = queue.find(q => q.status === 'waiting' && q.serviceType === 'Priority');
     const nextWaiting = priorityWaiting || queue.find(q => q.status === 'waiting');
 
     if (!nextWaiting) {
       toast({
         title: "Queue Empty",
-        description: "There are no customers waiting in the queue.",
+        description: "There are no customers waiting.",
       });
       return;
     }
 
     setQueue(prev => prev.map(q => {
-      if (q.status === 'calling') return { ...q, status: 'served' };
+      if (q.status === 'calling') return { ...q, status: 'served', servedAt: new Date() };
       if (q.id === nextWaiting.id) return { ...q, status: 'calling' };
       return q;
     }));
 
     toast({
       title: "Calling Next Customer",
-      description: `Now calling ${nextWaiting.serviceType} Number ${nextWaiting.number}: ${nextWaiting.name}`,
+      description: `Now calling ${nextWaiting.serviceType} #${nextWaiting.number.toString().padStart(3, '0')}`,
     });
   };
 
@@ -105,7 +124,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const markServed = (id: string) => {
-    setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served' } : q));
+    setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served', servedAt: new Date() } : q));
   };
 
   const currentCalling = queue.find(q => q.status === 'calling') || null;

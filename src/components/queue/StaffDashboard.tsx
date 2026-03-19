@@ -16,7 +16,8 @@ import {
   ChevronRight,
   Accessibility,
   Building2,
-  User
+  User,
+  AlertCircle
 } from "lucide-react";
 import {
   Table,
@@ -123,6 +124,16 @@ export const StaffDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {currentCalling?.situation && (
+              <div className="mt-6 bg-white/10 p-4 rounded-xl border border-white/20 flex items-start gap-3">
+                <AlertCircle className="shrink-0" size={20} />
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest opacity-70">Client Situation</p>
+                  <p className="text-sm font-medium">{currentCalling.situation}</p>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -149,7 +160,7 @@ export const StaffDashboard: React.FC = () => {
                   <TableRow className="bg-muted/50">
                     <TableHead className="w-[100px]">Number</TableHead>
                     <TableHead>Customer</TableHead>
-                    <TableHead>Type</TableHead>
+                    <TableHead>Situation</TableHead>
                     <TableHead>Wait Time</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
@@ -171,8 +182,17 @@ export const StaffDashboard: React.FC = () => {
                         )}
                       >
                         <TableCell className="font-bold text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
-                        <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell>{getServiceBadge(item.serviceType)}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="font-medium">{item.name}</span>
+                            <span className="text-[10px] uppercase text-muted-foreground font-bold">{item.serviceType}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-xs text-slate-500 italic max-w-[200px] truncate block">
+                            {item.situation || "---"}
+                          </span>
+                        </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {Math.floor((new Date().getTime() - item.joinedAt.getTime()) / 60000)}m
                         </TableCell>
