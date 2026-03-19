@@ -3,7 +3,7 @@
 import React from 'react';
 import { useQueue } from '@/lib/queue-context';
 import { StaffDashboard } from '@/components/queue/StaffDashboard';
-import { ArrowLeft, Settings, Bell, Search, User, ShieldCheck } from 'lucide-react';
+import { Settings, Bell, Search, User, ShieldCheck, RefreshCcw, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ export default function StaffPage() {
       {/* Top bar */}
       <header className="bg-white border-b px-6 h-16 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/portal" className="flex items-center gap-2">
             <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
               <RefreshCcw className="text-white w-5 h-5" />
             </div>
@@ -28,7 +28,7 @@ export default function StaffPage() {
 
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild className="hidden md:flex text-slate-500 hover:text-primary gap-2">
-            <Link href="/admin"><ShieldCheck size={16} /> Admin Dashboard</Link>
+            <Link href="/portal"><ArrowLeft size={16} /> Exit to Portal</Link>
           </Button>
           <div className="relative hidden lg:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -46,8 +46,8 @@ export default function StaffPage() {
           </Button>
           <div className="flex items-center gap-2 ml-2 pl-4 border-l">
             <div className="text-right hidden sm:block">
-              <p className="text-xs font-bold text-slate-900 leading-none">Officer Sarah</p>
-              <p className="text-[10px] text-primary font-bold uppercase tracking-tighter mt-1">Counter 01</p>
+              <p className="text-xs font-bold text-slate-900 leading-none">Desk Mode</p>
+              <p className="text-[10px] text-primary font-bold uppercase tracking-tighter mt-1">Authorized</p>
             </div>
             <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
               <User size={18} />
@@ -62,22 +62,3 @@ export default function StaffPage() {
     </div>
   );
 }
-
-const RefreshCcw = ({ className }: { className?: string }) => (
-  <svg 
-    xmlns="http://www.w3.org/2000/svg" 
-    width="24" height="24" 
-    viewBox="0 0 24 24" 
-    fill="none" 
-    stroke="currentColor" 
-    strokeWidth="2" 
-    strokeLinecap="round" 
-    strokeLinejoin="round" 
-    className={className}
-  >
-    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-    <path d="M3 3v5h5"/>
-    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-    <path d="M16 16h5v5"/>
-  </svg>
-);

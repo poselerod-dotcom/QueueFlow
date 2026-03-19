@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -16,7 +15,8 @@ import {
   UserCheck,
   Zap,
   ShieldAlert,
-  Search
+  Search,
+  ArrowLeft
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,6 @@ export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [passkey, setPasskey] = useState('');
 
-  // Simple passkey for prototype security as requested "private for authorities"
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (passkey === 'admin123') setIsAuthenticated(true);
@@ -58,6 +57,9 @@ export default function AdminPage() {
               <Button type="submit" className="w-full h-12 rounded-xl font-bold bg-primary hover:bg-primary/90">
                 Enter Dashboard
               </Button>
+              <Button asChild variant="ghost" className="w-full text-slate-500 hover:text-white">
+                <Link href="/portal"><ArrowLeft size={16} className="mr-2" /> Back to Portal</Link>
+              </Button>
             </form>
           </CardContent>
         </Card>
@@ -83,7 +85,7 @@ export default function AdminPage() {
         </div>
         <div className="flex gap-3">
           <Button variant="outline" size="sm" asChild className="rounded-xl font-bold">
-            <Link href="/staff">Staff Portal</Link>
+            <Link href="/portal">Personnel Hub</Link>
           </Button>
           <Button variant="ghost" onClick={() => setIsAuthenticated(false)} className="text-destructive font-bold">Logout</Button>
         </div>
@@ -101,7 +103,7 @@ export default function AdminPage() {
                 <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none">Total: {queue.length}</Badge>
               </div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Traffic</p>
-              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">248</h3>
+              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">{queue.length}</h3>
             </CardContent>
           </Card>
 
@@ -144,7 +146,6 @@ export default function AdminPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Detailed Situation Tracker */}
           <Card className="lg:col-span-2 border-none shadow-xl bg-white flex flex-col min-h-[600px]">
             <CardHeader className="border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
@@ -208,7 +209,6 @@ export default function AdminPage() {
             </CardContent>
           </Card>
 
-          {/* Sidebar Tracking Stats */}
           <div className="space-y-6">
             <Card className="border-none shadow-xl bg-slate-900 text-white">
               <CardHeader>

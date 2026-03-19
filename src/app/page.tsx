@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, LayoutDashboard, QrCode, ArrowRight, Clock, RefreshCcw } from "lucide-react";
+import { QrCode, ArrowRight, Clock, RefreshCcw } from "lucide-react";
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 
@@ -19,10 +19,9 @@ export default function Home() {
           </div>
           <div className="hidden md:flex gap-6">
             <Link href="#features" className="text-sm font-medium text-muted-foreground hover:text-primary">Features</Link>
-            <Link href="/staff" className="text-sm font-medium text-muted-foreground hover:text-primary">Staff Portal</Link>
           </div>
           <Button asChild size="sm" className="rounded-full px-6">
-            <Link href="/join">Get Started</Link>
+            <Link href="/join">Join the Queue</Link>
           </Button>
         </div>
       </nav>
@@ -47,10 +46,7 @@ export default function Home() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
               <Button asChild size="lg" className="h-14 px-8 text-lg font-bold rounded-xl shadow-xl shadow-primary/20">
-                <Link href="/join">Join a Queue <ArrowRight className="ml-2 w-5 h-5" /></Link>
-              </Button>
-              <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg font-bold rounded-xl bg-white border-primary/20 hover:bg-slate-50">
-                <Link href="/staff"><LayoutDashboard className="mr-2 w-5 h-5" /> Staff</Link>
+                <Link href="/join">Join the Queue Now <ArrowRight className="ml-2 w-5 h-5" /></Link>
               </Button>
             </div>
           </div>
@@ -125,11 +121,11 @@ export default function Home() {
             <Card className="border-none shadow-lg bg-slate-50 hover:bg-primary/5 transition-colors group">
               <CardHeader>
                 <div className="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
-                  <LayoutDashboard />
+                  <RefreshCcw />
                 </div>
-                <CardTitle className="pt-4 font-headline">Smart Dashboard</CardTitle>
+                <CardTitle className="pt-4 font-headline">Live Updates</CardTitle>
                 <CardDescription>
-                  Powerful tools for staff to manage throughput and service flow.
+                  Real-time status tracking ensures customers always know their place.
                 </CardDescription>
               </CardHeader>
             </Card>
