@@ -3,25 +3,28 @@
 
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { QrCode, Smartphone, UserPlus, CheckCircle2, RefreshCcw, ArrowLeft, Monitor } from "lucide-react";
+import { Smartphone, UserPlus, CheckCircle2, RefreshCcw, ArrowLeft, Monitor, Loader2 } from "lucide-react";
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import Image from 'next/image';
 
 export default function CheckInKiosk() {
   const [origin, setOrigin] = useState('');
+  const [qrLoaded, setQrLoaded] = useState(false);
 
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
 
   const joinUrl = `${origin}/join`;
+  const qrCodeApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(joinUrl)}&margin=10`;
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-white overflow-hidden relative">
       {/* Background Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary/10 rounded-full blur-[120px] -z-10" />
       
-      <div className="max-w-4xl w-full grid lg:grid-cols-2 gap-12 items-center">
+      <div className="max-w-5xl w-full grid lg:grid-cols-2 gap-12 items-center">
         <div className="space-y-8 text-center lg:text-left">
           <div className="inline-flex items-center gap-2 bg-primary/20 px-4 py-2 rounded-full text-primary font-bold text-sm uppercase tracking-widest border border-primary/30">
             <RefreshCcw className="animate-spin-slow w-4 h-4" />
@@ -55,38 +58,36 @@ export default function CheckInKiosk() {
           </Button>
         </div>
 
-        <Card className="bg-white p-8 rounded-[3rem] shadow-[0_0_50px_rgba(59,130,246,0.3)] border-none">
+        <Card className="bg-white p-8 rounded-[3rem] shadow-[0_0_60px_rgba(59,130,246,0.4)] border-none">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-2xl font-headline font-black text-slate-900">QR Check-In</CardTitle>
             <CardDescription className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Bank of City - Main Branch</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col items-center gap-8">
-            <div className="p-6 bg-slate-50 rounded-3xl border-2 border-slate-100 relative group">
-              {/* This is a visual representation of a QR code using SVG */}
-              <svg 
-                width="240" 
-                height="240" 
-                viewBox="0 0 240 240" 
-                fill="none" 
-                xmlns="http://www.w3.org/2000/svg"
-                className="text-slate-900"
-              >
-                <path d="M0 0H70V20H20V70H0V0ZM170 0H240V70H220V20H170V0ZM0 170H20V220H70V240H0V170ZM220 170H240V240H170V220H220V170Z" fill="currentColor"/>
-                <rect x="40" y="40" width="40" height="40" fill="currentColor"/>
-                <rect x="160" y="40" width="40" height="40" fill="currentColor"/>
-                <rect x="40" y="160" width="40" height="40" fill="currentColor"/>
-                <rect x="100" y="100" width="40" height="40" fill="currentColor"/>
-                <rect x="160" y="160" width="20" height="20" fill="currentColor"/>
-                <rect x="100" y="40" width="20" height="20" fill="currentColor"/>
-                <rect x="40" y="100" width="20" height="20" fill="currentColor"/>
-                <rect x="160" y="100" width="20" height="20" fill="currentColor"/>
-                <rect x="100" y="160" width="20" height="20" fill="currentColor"/>
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 rounded-3xl p-4 text-center">
-                <p className="text-slate-900 text-xs font-bold leading-relaxed">
-                  Join the queue at <br />
-                  <span className="text-primary break-all">{joinUrl}</span>
-                </p>
+            <div className="p-4 bg-white rounded-3xl border-2 border-slate-100 relative group overflow-hidden w-[280px] h-[280px] flex items-center justify-center">
+              {!qrLoaded && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white z-10">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+              )}
+              {origin && (
+                <img 
+                  src={qrCodeApiUrl} 
+                  alt="Join Queue QR Code"
+                  className={`w-full h-full transition-opacity duration-500 ${qrLoaded ? 'opacity-100' : 'opacity-0'}`}
+                  onLoad={() => setQrLoaded(true)}
+                />
+              )}
+              
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-white/95 rounded-3xl p-4 text-center">
+                <div className="space-y-2">
+                  <p className="text-slate-900 text-xs font-bold leading-relaxed">
+                    Direct Link:
+                  </p>
+                  <span className="text-primary text-[10px] font-mono break-all bg-slate-50 p-2 rounded block">
+                    {joinUrl}
+                  </span>
+                </div>
               </div>
             </div>
             
