@@ -25,7 +25,8 @@ import {
   Navigation,
   Coffee,
   RotateCcw,
-  Timer
+  Timer,
+  Loader2
 } from "lucide-react";
 import {
   Table,
@@ -84,31 +85,18 @@ export const StaffDashboard: React.FC = () => {
 
   // HEARTBEAT SYSTEM
   // This ensures the desk stays "online" in the UI. 
-  // If the pulse stops (e.g. tab closed), the desk will disappear from lists within 20s.
   useEffect(() => {
     if (!staffId || userRole !== 'staff' || !mounted) return;
 
     const heartbeat = setInterval(() => {
       const docRef = doc(db, 'staffMembers', staffId);
-      updateDoc(docRef, { updatedAt: serverTimestamp() });
+      updateDoc(docRef, { updatedAt: serverTimestamp() }).catch(() => {
+        // Silent catch for intermittent connectivity
+      });
     }, 5000); // Pulse every 5 seconds
 
     return () => clearInterval(heartbeat);
   }, [staffId, userRole, mounted, db]);
-
-  // AUTO-LOGOUT ON TAB CLOSE (BEST EFFORT)
-  useEffect(() => {
-    const handleUnload = () => {
-      if (staffId) {
-        logoutStaff(staffId);
-      }
-    };
-
-    window.addEventListener('beforeunload', handleUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleUnload);
-    };
-  }, [staffId, logoutStaff]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +144,11 @@ export const StaffDashboard: React.FC = () => {
 
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
+  
+  // A user is logged in if they have a role AND we found their staff record in Firestore
   const isLoggedIn = userRole === 'staff' && !!me;
+  // We are "Loading" if we have a staff ID but the Firestore sync hasn't found 'me' yet
+  const isLoading = userRole === 'staff' && !me && !!staffId;
 
   // Calculate elapsed time for the current call
   const getElapsedSeconds = (calledAt?: Date) => {
@@ -173,6 +165,15 @@ export const StaffDashboard: React.FC = () => {
     const secs = seconds % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
+
+  if (isLoading) {
+    return (
+      <div className="p-8 flex flex-col items-center justify-center min-h-[70vh] text-slate-500 gap-4">
+        <Loader2 className="w-10 h-10 animate-spin text-primary" />
+        <p className="font-bold animate-pulse">Synchronizing Desk Session...</p>
+      </div>
+    );
+  }
 
   if (!isLoggedIn) {
     return (
