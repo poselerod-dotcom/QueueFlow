@@ -62,11 +62,14 @@ export const StaffDashboard: React.FC = () => {
     e.preventDefault();
     if (!staffName || !counter) return;
     
+    // Normalize counter input (e.g. trim spaces)
+    const normalizedCounter = counter.trim();
+    
     const newId = staffId || Math.random().toString(36).substr(2, 9);
     const success = updateStaffStatus({
       id: newId,
       name: staffName,
-      counter: counter,
+      counter: normalizedCounter,
       status: 'online'
     });
 
@@ -108,7 +111,7 @@ export const StaffDashboard: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-widest text-slate-500">Counter Number</label>
-                <Input placeholder="e.g. 01" value={counter} onChange={(e) => setCounter(e.target.value)} required />
+                <Input placeholder="e.g. 1" value={counter} onChange={(e) => setCounter(e.target.value)} required />
               </div>
               <Button type="submit" className="w-full h-12 rounded-xl font-bold">Start Serving</Button>
             </form>
@@ -118,9 +121,6 @@ export const StaffDashboard: React.FC = () => {
     );
   }
 
-  // Filter lane for:
-  // 1. People waiting for THIS specific counter
-  // 2. People in the general pool (no counter selected)
   const waitingQueue = queue.filter(q => 
     q.status === 'waiting' && 
     (q.preferredCounter === counter || !q.preferredCounter)

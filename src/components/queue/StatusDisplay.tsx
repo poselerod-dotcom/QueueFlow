@@ -23,7 +23,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   
   const customer = queue.find(q => q.id === customerId);
   const position = getQueuePosition(customerId);
-  const desks = ['01', '02', '03'];
+  const desks = ['1', '2', '3'];
 
   useEffect(() => {
     setMounted(true);
@@ -178,7 +178,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
-                    // "Almost Finish" logic: If transaction started > 3 minutes ago
                     const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
                     const isBusy = !!activeClient;
                     const isAssignedToMe = customer.assignedCounter === deskId && isCalling;

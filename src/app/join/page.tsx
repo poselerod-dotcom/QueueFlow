@@ -24,7 +24,7 @@ export default function JoinPage() {
   const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
-  const desks = ['01', '02', '03'];
+  const desks = ['1', '2', '3'];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,7 +120,6 @@ export default function JoinPage() {
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
-                    // "Almost Finish" logic: If transaction started > 3 minutes ago
                     const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
                     const isBusy = !!activeClient;
                     const isSelected = preferredCounter === deskId;
