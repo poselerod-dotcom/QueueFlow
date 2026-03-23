@@ -183,6 +183,7 @@ export const StaffDashboard: React.FC = () => {
   };
 
   const elapsed = myCurrentClient ? getElapsedSeconds(myCurrentClient.calledAt) : 0;
+  // Dynamic timer "shutdown" to 60 seconds if acknowledged
   const initialTimeLimit = myCurrentClient?.acknowledged ? 60 : CALL_TIMEOUT_SECONDS;
   const remaining = Math.max(0, initialTimeLimit - elapsed);
   const isTimeout = remaining === 0;

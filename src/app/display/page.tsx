@@ -18,7 +18,7 @@ import {
 import { cn } from '@/lib/utils';
 
 export default function TVDisplayPage() {
-  const { queue, trafficLevel, isBranchOpen } = useQueue();
+  const { queue, staff, trafficLevel, isBranchOpen } = useQueue();
   const [mounted, setMounted] = useState(false);
   const [lastCalledId, setLastCalledId] = useState<string | null>(null);
 
@@ -26,7 +26,12 @@ export default function TVDisplayPage() {
     setMounted(true);
   }, []);
 
-  const nowServing = queue.filter(q => q.status === 'calling');
+  // Fix: Only show "Now Serving" for tickets where the assigned officer is currently Online
+  const nowServing = queue.filter(q => 
+    q.status === 'calling' && 
+    staff.some(s => s.name === q.assignedStaff && s.counter === q.assignedCounter && s.status === 'online')
+  );
+  
   const waiting = queue.filter(q => q.status === 'waiting').slice(0, 6);
 
   const speakAnnouncement = useCallback((ticket: number, counter: string) => {
@@ -181,7 +186,7 @@ export default function TVDisplayPage() {
             <div className="flex items-center justify-between text-center">
               <div>
                 <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Average Wait</p>
-                <p className="text-3xl font-headline font-black text-primary">~4 MINS</p>
+                <p className="text-3xl font-headline font-black text-primary">~{avgServiceTime} MINS</p>
               </div>
               <div className="h-10 w-px bg-white/10" />
               <div>

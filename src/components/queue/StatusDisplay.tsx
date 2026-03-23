@@ -77,6 +77,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   const estTime = position > 0 ? (position * avgServiceTime) + breakPenalty : 0;
 
   const elapsed = isCalling && customer.calledAt ? Math.floor((now.getTime() - customer.calledAt.getTime()) / 1000) : 0;
+  // Dynamic timer "shutdown" to 60 seconds if acknowledged
   const initialTimeLimit = isAcknowledged ? 60 : CALL_TIMEOUT_SECONDS;
   const remaining = Math.max(0, initialTimeLimit - elapsed);
   const isTimeout = remaining === 0;
