@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from '@/hooks/use-toast';
 
 export type ServiceType = 'General' | 'Corporate' | 'Priority';
@@ -42,80 +42,88 @@ type QueueContextType = {
   getQueuePosition: (id: string) => number;
   updateStaffStatus: (staff: StaffMember) => boolean;
   logoutStaff: (id: string) => void;
-  avgServiceTime: number; // In minutes
+  avgServiceTime: number; 
   trafficLevel: 'Quiet' | 'Moderate' | 'Busy';
 };
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
+
+const STORAGE_KEY = 'queueflow_v1_state';
 
 export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
   const [isLoaded, setIsLoaded] = useState(false);
-  const initialSyncDone = useRef(false);
-
-  // Sync state from LocalStorage on mount
+  
+  // Load state from LocalStorage on mount
   useEffect(() => {
-    if (initialSyncDone.current) return;
-    
-    const syncState = () => {
-      const saved = localStorage.getItem('queueflow-state');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (parsed.queue) {
-            setQueue(parsed.queue.map((q: any) => ({ 
-              ...q, 
-              joinedAt: new Date(q.joinedAt),
-              calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
-              servedAt: q.servedAt ? new Date(q.servedAt) : undefined
-            })));
-          }
-          if (parsed.staff) setStaff(parsed.staff);
-          if (parsed.nextNumber) setNextNumber(parsed.nextNumber);
-        } catch (e) {
-          console.error("Error loading queue state", e);
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.queue) {
+          const processedQueue = parsed.queue.map((item: any) => ({
+            ...item,
+            joinedAt: new Date(item.joinedAt),
+            calledAt: item.calledAt ? new Date(item.calledAt) : undefined,
+            servedAt: item.servedAt ? new Date(item.servedAt) : undefined,
+          }));
+          setQueue(processedQueue);
         }
+        if (parsed.staff) setStaff(parsed.staff);
+        if (parsed.nextNumber) setNextNumber(parsed.nextNumber);
+      } catch (e) {
+        console.error("Failed to parse queue state", e);
       }
-      setIsLoaded(true);
-      initialSyncDone.current = true;
-    };
-
-    syncState();
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'queueflow-state') {
-        syncState();
-      }
-    };
-    
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    }
+    setIsLoaded(true);
   }, []);
 
-  // Update LocalStorage whenever state changes, but only AFTER initial load
+  // Save state to LocalStorage (only after initial load is complete)
   useEffect(() => {
     if (isLoaded) {
-      localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
+      const stateToSave = JSON.stringify({ queue, staff, nextNumber });
+      localStorage.setItem(STORAGE_KEY, stateToSave);
     }
   }, [queue, staff, nextNumber, isLoaded]);
 
-  // Calculate Average Service Time
-  const avgServiceTime = React.useMemo(() => {
+  // Listen for storage changes from other tabs
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          const processedQueue = parsed.queue.map((item: any) => ({
+            ...item,
+            joinedAt: new Date(item.joinedAt),
+            calledAt: item.calledAt ? new Date(item.calledAt) : undefined,
+            servedAt: item.servedAt ? new Date(item.servedAt) : undefined,
+          }));
+          setQueue(processedQueue);
+          setStaff(parsed.staff || []);
+          setNextNumber(parsed.nextNumber || 1);
+        } catch (e) {
+          console.error("Failed to sync storage", e);
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  const avgServiceTime = useMemo(() => {
     const servedItems = queue.filter(q => q.status === 'served' && q.calledAt && q.servedAt);
-    if (servedItems.length === 0) return 5; // Default 5 mins
-    
+    if (servedItems.length === 0) return 4;
     const totalMins = servedItems.reduce((acc, q) => {
       const diff = q.servedAt!.getTime() - q.calledAt!.getTime();
       return acc + (diff / 60000);
     }, 0);
-    
     return Math.max(2, Math.round(totalMins / servedItems.length));
   }, [queue]);
 
-  // Determine Traffic Level
-  const trafficLevel = React.useMemo(() => {
+  const trafficLevel = useMemo(() => {
     const waitingCount = queue.filter(q => q.status === 'waiting').length;
     if (waitingCount <= 2) return 'Quiet';
     if (waitingCount <= 5) return 'Moderate';
@@ -131,7 +139,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       situation,
       status: 'waiting',
       joinedAt: new Date(),
-      preferredCounter: preferredCounter === '' ? undefined : preferredCounter
+      preferredCounter: preferredCounter === '' ? undefined : preferredCounter,
+      acknowledged: false
     };
     setQueue(prev => [...prev, newItem]);
     setNextNumber(prev => prev + 1);
@@ -139,37 +148,28 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = (staffName: string, counter: string) => {
-    const specificMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
-    const generalPriority = queue.find(q => q.status === 'waiting' && !q.preferredCounter && q.serviceType === 'Priority');
-    const generalNormal = queue.find(q => q.status === 'waiting' && !q.preferredCounter);
-
-    const nextWaiting = specificMatch || generalPriority || generalNormal;
+    const nextWaiting = queue.find(q => 
+      q.status === 'waiting' && 
+      (q.preferredCounter === counter || !q.preferredCounter)
+    );
 
     if (!nextWaiting) {
-      toast({ title: "Queue Empty", description: `No customers waiting for Desk ${counter}.` });
+      toast({ title: "No Clients", description: `No one is waiting for Counter ${counter} right now.` });
       return;
     }
 
-    setQueue(prev => prev.map(q => {
-      if (q.id === nextWaiting.id) return { 
+    setQueue(prev => prev.map(q => 
+      q.id === nextWaiting.id ? { 
         ...q, 
         status: 'calling', 
         assignedStaff: staffName, 
-        assignedCounter: counter,
+        assignedCounter: counter, 
         calledAt: new Date(),
         acknowledged: false
-      };
-      return q;
-    }));
-
-    toast({
-      title: "Calling Customer",
-      description: `Ticket #${nextWaiting.number.toString().padStart(3, '0')} proceed to Counter ${counter}`,
-    });
-  };
-
-  const acknowledgeCall = (id: string) => {
-    setQueue(prev => prev.map(q => q.id === id ? { ...q, acknowledged: true } : q));
+      } : q
+    ));
+    
+    toast({ title: "Client Called", description: `Calling #${nextWaiting.number.toString().padStart(3, '0')} to Desk ${counter}` });
   };
 
   const skipCurrent = (id: string) => {
@@ -179,22 +179,24 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const recallCurrent = (id: string) => {
     const item = queue.find(q => q.id === id);
     if (item) {
-      toast({ title: "Recalling...", description: `Ticket #${item.number.toString().padStart(3, '0')} paged again.` });
+      toast({ title: "Recall Sent", description: `Paging ticket #${item.number.toString().padStart(3, '0')} again.` });
     }
   };
 
   const markServed = (id: string) => {
     setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served', servedAt: new Date() } : q));
-    toast({ title: "Success", description: "Transaction finalized." });
+  };
+
+  const acknowledgeCall = (id: string) => {
+    setQueue(prev => prev.map(q => q.id === id ? { ...q, acknowledged: true } : q));
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
     const isOccupied = staff.some(s => s.status === 'online' && s.counter === newStaff.counter && s.id !== newStaff.id);
     if (isOccupied && newStaff.status === 'online') {
-      toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already at this desk." });
+      toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already serving at this desk." });
       return false;
     }
-
     setStaff(prev => {
       const filtered = prev.filter(s => s.id !== newStaff.id);
       return [...filtered, newStaff];
@@ -211,31 +213,15 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const getQueuePosition = (id: string) => {
     const item = queue.find(q => q.id === id);
     if (!item || item.status !== 'waiting') return -1;
-    
-    const pool = queue.filter(q => 
-      q.status === 'waiting' && 
-      (item.preferredCounter ? q.preferredCounter === item.preferredCounter : !q.preferredCounter)
-    );
-    
+    const pool = queue.filter(q => q.status === 'waiting' && (!item.preferredCounter || q.preferredCounter === item.preferredCounter));
     return pool.findIndex(q => q.id === id) + 1;
   };
 
   return (
     <QueueContext.Provider value={{ 
-      queue, 
-      staff,
-      addToQueue, 
-      callNext, 
-      skipCurrent, 
-      recallCurrent, 
-      markServed, 
-      acknowledgeCall,
-      currentCalling,
-      getQueuePosition,
-      updateStaffStatus,
-      logoutStaff,
-      avgServiceTime,
-      trafficLevel
+      queue, staff, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
+      acknowledgeCall, currentCalling, getQueuePosition, updateStaffStatus, logoutStaff,
+      avgServiceTime, trafficLevel
     }}>
       {children}
     </QueueContext.Provider>
