@@ -133,7 +133,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const staff = useMemo(() => {
     if (!rawStaff) return [];
-    const STALE_THRESHOLD_MS = 60000; 
+    const STALE_THRESHOLD_MS = 30000; // Reduced to 30s for better responsiveness
 
     return rawStaff
       .map(member => ({
@@ -148,7 +148,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }) as StaffMember[];
   }, [rawStaff, now]);
 
-  const isBranchOpen = staff.some(s => s.status !== 'offline');
+  const isBranchOpen = staff.length > 0;
   const isAllStaffOnBreak = isBranchOpen && staff.every(s => s.status === 'break' || s.status === 'lunch');
 
   const avgServiceTime = useMemo(() => {
