@@ -1,11 +1,17 @@
+
+"use client"
+
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { QrCode, ArrowRight, Clock, RefreshCcw, UserPlus, BellRing, Navigation, CheckCircle2 } from "lucide-react";
+import { QrCode, ArrowRight, Clock, RefreshCcw, UserPlus, BellRing, CheckCircle2, TrendingDown } from "lucide-react";
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
+import { useQueue } from '@/lib/queue-context';
 
 export default function Home() {
+  const { trafficLevel, queue } = useQueue();
+
   const steps = [
     {
       icon: UserPlus,
@@ -22,7 +28,7 @@ export default function Home() {
     {
       icon: BellRing,
       title: "3. Get Notified",
-      description: "We'll alert you when you're next. When your number is called, our system guides you to the right counter.",
+      description: "We'll alert you with voice announcements and notifications when your number is called to the counter.",
       color: "bg-accent"
     },
     {
@@ -44,9 +50,14 @@ export default function Home() {
             </div>
             <span className="font-headline font-bold text-xl tracking-tighter text-primary">QueueFlow</span>
           </div>
-          <div className="hidden md:flex gap-6">
-            <Link href="#how-it-works" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">How it Works</Link>
-            <Link href="#features" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Features</Link>
+          <div className="hidden md:flex gap-6 items-center">
+             <div className="flex items-center gap-2 px-3 py-1 bg-slate-100 rounded-full">
+               <span className={cn(
+                 "w-2 h-2 rounded-full animate-pulse",
+                 trafficLevel === 'Quiet' ? 'bg-green-500' : trafficLevel === 'Moderate' ? 'bg-orange-500' : 'bg-red-500'
+               )} />
+               <span className="text-[10px] font-bold uppercase text-slate-500">Live Traffic: {trafficLevel}</span>
+             </div>
           </div>
           <Button asChild size="sm" className="rounded-full px-6">
             <Link href="/join">Join the Queue</Link>
@@ -76,9 +87,17 @@ export default function Home() {
               <Button asChild size="lg" className="h-14 px-8 text-lg font-bold rounded-xl shadow-xl shadow-primary/20">
                 <Link href="/join">Join the Queue Now <ArrowRight className="ml-2 w-5 h-5" /></Link>
               </Button>
-              <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg font-bold rounded-xl border-primary/20 hover:bg-white transition-all">
-                <Link href="#how-it-works">Learn the Process</Link>
-              </Button>
+              <div className="flex items-center gap-4 bg-white/50 px-6 py-2 rounded-xl border border-white">
+                 <div className="text-center">
+                   <p className="text-[10px] font-black text-slate-400 uppercase">Currently Waiting</p>
+                   <p className="text-xl font-headline font-bold text-primary">{queue.filter(q => q.status === 'waiting').length}</p>
+                 </div>
+                 <div className="w-px h-8 bg-slate-200" />
+                 <div className="text-center">
+                   <p className="text-[10px] font-black text-slate-400 uppercase">Avg. Service</p>
+                   <p className="text-xl font-headline font-bold text-primary">4m</p>
+                 </div>
+              </div>
             </div>
           </div>
           <div className="relative h-[500px] w-full hidden lg:block">
@@ -93,8 +112,8 @@ export default function Home() {
               />
               <div className="absolute bottom-10 left-10 right-10 bg-white/90 backdrop-blur-md p-6 rounded-2xl shadow-xl border border-white">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Live Queue Status</span>
-                  <Badge className="bg-accent text-accent-foreground font-bold">#142 Calling</Badge>
+                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Smart Queue Status</span>
+                  <Badge className="bg-accent text-accent-foreground font-bold">Live Tracking Active</Badge>
                 </div>
                 <div className="space-y-4">
                   <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -102,12 +121,15 @@ export default function Home() {
                   </div>
                   <div className="flex justify-between items-end">
                     <div>
-                      <p className="text-xs text-muted-foreground">Your Est. Wait</p>
-                      <p className="text-2xl font-headline font-bold text-primary">12 Minutes</p>
+                      <p className="text-xs text-muted-foreground">Traffic Density</p>
+                      <p className={cn(
+                        "text-xl font-headline font-bold",
+                        trafficLevel === 'Quiet' ? 'text-green-500' : 'text-orange-500'
+                      )}>{trafficLevel}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs text-muted-foreground">Position</p>
-                      <p className="text-2xl font-headline font-bold text-slate-800">#3</p>
+                      <p className="text-xs text-muted-foreground">Branch Status</p>
+                      <p className="text-xl font-headline font-bold text-slate-800">Operational</p>
                     </div>
                   </div>
                 </div>
@@ -145,12 +167,6 @@ export default function Home() {
               </div>
             ))}
           </div>
-
-          <div className="mt-20 text-center">
-            <Button asChild size="lg" className="h-16 px-12 text-xl font-bold rounded-full bg-primary hover:bg-primary/90 shadow-2xl shadow-primary/30">
-              <Link href="/join">Try it Now <ArrowRight className="ml-2 w-6 h-6" /></Link>
-            </Button>
-          </div>
         </div>
       </section>
 
@@ -178,11 +194,11 @@ export default function Home() {
             <Card className="border-none shadow-lg bg-slate-50 hover:bg-primary/5 transition-colors group">
               <CardHeader>
                 <div className="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
-                  <Clock />
+                  <TrendingDown />
                 </div>
-                <CardTitle className="pt-4 font-headline">Real-time Estimates</CardTitle>
+                <CardTitle className="pt-4 font-headline">Smart Estimates</CardTitle>
                 <CardDescription>
-                  Dynamic wait time predictions based on current service speed.
+                  Dynamic wait time predictions based on real-time officer service speed.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -191,9 +207,9 @@ export default function Home() {
                 <div className="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
                   <RefreshCcw />
                 </div>
-                <CardTitle className="pt-4 font-headline">Live Updates</CardTitle>
+                <CardTitle className="pt-4 font-headline">Live Voice Sync</CardTitle>
                 <CardDescription>
-                  Real-time status tracking ensures customers always know their place.
+                  Audio announcements ensure customers never miss their turn, even if they aren't looking.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -220,3 +236,5 @@ export default function Home() {
     </div>
   );
 }
+
+import { cn } from '@/lib/utils';

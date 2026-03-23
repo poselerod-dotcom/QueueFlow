@@ -1,11 +1,11 @@
 
 "use client"
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2 } from "lucide-react";
 import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
-  const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall } = useQueue();
+  const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall, avgServiceTime } = useQueue();
   const [mounted, setMounted] = useState(false);
   const { toast } = useToast();
   const [hasNotifiedCall, setHasNotifiedCall] = useState(false);
@@ -27,14 +27,32 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
     setMounted(true);
   }, []);
 
+  // Voice Announcement Function
+  const speakAnnouncement = useCallback((ticket: number, counter: string) => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      const msg = new SpeechSynthesisUtterance();
+      msg.text = `Ticket number ${ticket}, please proceed to Counter ${counter}.`;
+      msg.rate = 0.9;
+      msg.pitch = 1.1;
+      window.speechSynthesis.speak(msg);
+    }
+  }, []);
+
   useEffect(() => {
     if (customer?.status === 'calling' && !hasNotifiedCall) {
       setHasNotifiedCall(true);
+      
+      // Visual Notification
       toast({
         title: "🔔 IT'S YOUR TURN!",
         description: `Please proceed to Counter ${customer.assignedCounter}. Officer ${customer.assignedStaff} is waiting.`,
         duration: 10000,
       });
+
+      // Audio Notification
+      speakAnnouncement(customer.number, customer.assignedCounter || "?");
+
+      // Haptic Notification
       if ('vibrate' in navigator) navigator.vibrate([200, 100, 200, 100, 200]);
     }
 
@@ -45,7 +63,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
         description: "Please approach the service desks. You'll be called momentarily.",
       });
     }
-  }, [customer?.status, hasNotifiedCall, customer?.assignedCounter, customer?.assignedStaff, toast, position, hasNotifiedNext]);
+  }, [customer?.status, hasNotifiedCall, customer?.assignedCounter, customer?.assignedStaff, customer?.number, toast, position, hasNotifiedNext, speakAnnouncement]);
 
   if (!mounted || !customer) return null;
 
@@ -53,7 +71,9 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   const isServed = customer.status === 'served';
   const isSkipped = customer.status === 'skipped';
   const isAcknowledged = customer.acknowledged;
-  const estTime = position > 0 ? position * 5 : 0;
+  
+  // Smart Estimation: Use calculated avgServiceTime
+  const estTime = position > 0 ? position * avgServiceTime : 0;
 
   return (
     <div className="space-y-6 w-full max-w-md mx-auto">
@@ -63,7 +83,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
             <Bell className="animate-bounce" />
             <span className="font-bold">Now Serving Your Ticket!</span>
           </div>
-          <Sparkles size={20} />
+          <Volume2 size={20} className="animate-pulse" />
         </div>
       )}
 
@@ -99,11 +119,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                `Waiting - Position ${position}`}
             </Badge>
           </div>
-          {customer.preferredCounter && !isCalling && (
-            <div className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Locked to Counter {customer.preferredCounter}
-            </div>
-          )}
         </CardHeader>
         <CardContent className="pt-8 space-y-6">
           {isCalling ? (
@@ -158,7 +173,10 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                 <div className="bg-secondary/30 p-4 rounded-xl text-center border border-slate-100">
                   <Clock className="w-5 h-5 text-primary mx-auto mb-2" />
                   <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter">Est. Wait</p>
-                  <p className="text-3xl font-headline font-bold text-primary">{estTime}m</p>
+                  <div className="flex flex-col items-center">
+                    <p className="text-3xl font-headline font-bold text-primary">{estTime}m</p>
+                    <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter mt-1">Smart Estimate</p>
+                  </div>
                 </div>
               </div>
 
@@ -204,9 +222,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                             <span className={cn("text-[7px] font-black uppercase", isAssignedToMe ? "text-white" : !isStaffOnline ? "text-slate-400" : isBusy ? "text-orange-600" : "text-green-600")}>
                               {!isStaffOnline ? 'OFF' : isBusy ? 'BUSY' : 'FREE'}
                             </span>
-                          </div>
-                          <div className={cn("text-[8px] font-black opacity-60", isAssignedToMe ? "text-white" : "text-slate-400")}>
-                            {waitingCount} wait
                           </div>
                         </div>
                       </div>

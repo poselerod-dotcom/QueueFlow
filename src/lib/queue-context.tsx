@@ -42,6 +42,8 @@ type QueueContextType = {
   getQueuePosition: (id: string) => number;
   updateStaffStatus: (staff: StaffMember) => boolean;
   logoutStaff: (id: string) => void;
+  avgServiceTime: number; // In minutes
+  trafficLevel: 'Quiet' | 'Moderate' | 'Busy';
 };
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
@@ -51,7 +53,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
 
-  // Sync state from LocalStorage on mount and on storage events
+  // Sync state from LocalStorage on mount
   useEffect(() => {
     const syncState = () => {
       const saved = localStorage.getItem('queueflow-state');
@@ -65,7 +67,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             servedAt: q.servedAt ? new Date(q.servedAt) : undefined
           })));
           setStaff(parsed.staff || []);
-          setNextNumber(parsed.nextNumber);
+          setNextNumber(parsed.nextNumber || 1);
         } catch (e) {
           console.error("Error loading queue state", e);
         }
@@ -89,6 +91,27 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
   }, [queue, staff, nextNumber]);
 
+  // Calculate Average Service Time
+  const avgServiceTime = React.useMemo(() => {
+    const servedItems = queue.filter(q => q.status === 'served' && q.calledAt && q.servedAt);
+    if (servedItems.length === 0) return 5; // Default 5 mins
+    
+    const totalMins = servedItems.reduce((acc, q) => {
+      const diff = q.servedAt!.getTime() - q.calledAt!.getTime();
+      return acc + (diff / 60000);
+    }, 0);
+    
+    return Math.max(2, Math.round(totalMins / servedItems.length));
+  }, [queue]);
+
+  // Determine Traffic Level
+  const trafficLevel = React.useMemo(() => {
+    const waitingCount = queue.filter(q => q.status === 'waiting').length;
+    if (waitingCount <= 2) return 'Quiet';
+    if (waitingCount <= 5) return 'Moderate';
+    return 'Busy';
+  }, [queue]);
+
   const addToQueue = (name: string, serviceType: ServiceType = 'General', situation?: string, preferredCounter?: string) => {
     const newItem: QueueItem = {
       id: Math.random().toString(36).substr(2, 9),
@@ -106,13 +129,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = (staffName: string, counter: string) => {
-    // 1. Direct bookings for this desk
     const specificMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
-    
-    // 2. Priority check for general pool
     const generalPriority = queue.find(q => q.status === 'waiting' && !q.preferredCounter && q.serviceType === 'Priority');
-    
-    // 3. Normal general pool
     const generalNormal = queue.find(q => q.status === 'waiting' && !q.preferredCounter);
 
     const nextWaiting = specificMatch || generalPriority || generalNormal;
@@ -149,7 +167,10 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const recallCurrent = (id: string) => {
-    toast({ title: "Recalling...", description: "Customer paged again." });
+    const item = queue.find(q => q.id === id);
+    if (item) {
+      toast({ title: "Recalling...", description: `Ticket #${item.number.toString().padStart(3, '0')} paged again.` });
+    }
   };
 
   const markServed = (id: string) => {
@@ -158,7 +179,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    // Prevent same counter duplication
     const isOccupied = staff.some(s => s.status === 'online' && s.counter === newStaff.counter && s.id !== newStaff.id);
     if (isOccupied && newStaff.status === 'online') {
       toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already at this desk." });
@@ -182,7 +202,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const item = queue.find(q => q.id === id);
     if (!item || item.status !== 'waiting') return -1;
     
-    // Position within the pool (Direct or General)
     const pool = queue.filter(q => 
       q.status === 'waiting' && 
       (item.preferredCounter ? q.preferredCounter === item.preferredCounter : !q.preferredCounter)
@@ -204,7 +223,9 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       currentCalling,
       getQueuePosition,
       updateStaffStatus,
-      logoutStaff
+      logoutStaff,
+      avgServiceTime,
+      trafficLevel
     }}>
       {children}
     </QueueContext.Provider>
