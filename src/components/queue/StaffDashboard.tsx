@@ -131,50 +131,25 @@ export const StaffDashboard: React.FC = () => {
   };
 
   const toggleBreak = () => {
-    if (!me) return;
-    const newStatus = me.status === 'break' ? 'online' : 'break';
+    if (!staffId) return;
+    const currentStatus = me?.status || 'online';
+    const newStatus = currentStatus === 'break' ? 'online' : 'break';
+    
     updateStaffStatus({
-      ...me,
+      id: staffId,
+      name: staffName,
+      counter: counter,
       status: newStatus
     });
   };
 
   if (!mounted) return null;
 
-  // SOURCE OF TRUTH: We trust the session storage role over the filtered Firestore list
-  // to prevent the login form from "popping up" while the database synchronizes.
-  const hasActiveSession = userRole === 'staff' && !!staffId;
+  // SOURCE OF TRUTH: If we have a session, we show the dashboard. Period.
+  const hasActiveSession = !!staffId && (userRole === 'staff' || userRole === 'admin');
 
-  const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
-  const isOnBreak = me?.status === 'break';
-  
-  const getElapsedSeconds = (calledAt?: Date) => {
-    if (!calledAt) return 0;
-    return Math.floor((now.getTime() - calledAt.getTime()) / 1000);
-  };
-
-  const elapsed = myCurrentClient ? getElapsedSeconds(myCurrentClient.calledAt) : 0;
-  const remaining = Math.max(0, CALL_TIMEOUT_SECONDS - elapsed);
-  const isTimeout = remaining === 0;
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // 1. Initial Loading State (Silent Restoration)
-  if (isInitialLoading && hasActiveSession) {
-    return (
-      <div className="p-8 flex flex-col items-center justify-center min-h-[50vh] text-slate-500 gap-4">
-        <Loader2 className="w-8 h-8 animate-spin text-primary opacity-50" />
-        <p className="text-xs font-bold animate-pulse opacity-50">Restoring Desk Session...</p>
-      </div>
-    );
-  }
-
-  // 2. Login Screen (Only if no session exists)
-  if (!hasActiveSession && !isInitialLoading) {
+  // 1. Only show Login if NO session exists
+  if (!hasActiveSession) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[70vh]">
         <Card className="w-full max-w-md border-none shadow-2xl">
@@ -203,17 +178,25 @@ export const StaffDashboard: React.FC = () => {
     );
   }
 
-  // 3. Waiting for Firestore Document (If session exists but 'me' hasn't synced yet)
-  if (hasActiveSession && !me && !isInitialLoading) {
-    return (
-      <div className="p-8 flex flex-col items-center justify-center min-h-[50vh] text-slate-500 gap-4">
-        <Loader2 className="w-8 h-8 animate-spin text-primary opacity-50" />
-        <p className="text-xs font-bold animate-pulse opacity-50">Connecting to Counter {counter}...</p>
-      </div>
-    );
-  }
+  // 2. Main Dashboard UI (Loaded immediately if session exists)
+  const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
+  const isOnBreak = me?.status === 'break';
+  
+  const getElapsedSeconds = (calledAt?: Date) => {
+    if (!calledAt) return 0;
+    return Math.floor((now.getTime() - calledAt.getTime()) / 1000);
+  };
 
-  // 4. Main Dashboard UI
+  const elapsed = myCurrentClient ? getElapsedSeconds(myCurrentClient.calledAt) : 0;
+  const remaining = Math.max(0, CALL_TIMEOUT_SECONDS - elapsed);
+  const isTimeout = remaining === 0;
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   const waitingQueue = queue.filter(q => 
     q.status === 'waiting' && 
     (q.preferredCounter === counter || q.preferredCounter === "" || !q.preferredCounter)
