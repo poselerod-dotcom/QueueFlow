@@ -8,6 +8,7 @@ import { QrCode, ArrowRight, Clock, RefreshCcw, UserPlus, BellRing, CheckCircle2
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { useQueue } from '@/lib/queue-context';
+import { cn } from '@/lib/utils';
 
 export default function Home() {
   const { trafficLevel, queue } = useQueue();
@@ -167,6 +168,12 @@ export default function Home() {
               </div>
             ))}
           </div>
+
+          <div className="mt-16 text-center">
+            <Button asChild size="lg" className="h-14 px-10 text-lg font-bold rounded-xl bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20">
+              <Link href="/join">Try it Now <ArrowRight className="ml-2 w-5 h-5" /></Link>
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -236,5 +243,3 @@ export default function Home() {
     </div>
   );
 }
-
-import { cn } from '@/lib/utils';
