@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -18,7 +19,8 @@ import {
   AlertCircle,
   LogOut,
   Monitor,
-  MessageSquareText
+  MessageSquareText,
+  CheckCircle
 } from "lucide-react";
 import {
   Table,
@@ -37,7 +39,7 @@ export const StaffDashboard: React.FC = () => {
     callNext, 
     skipCurrent, 
     recallCurrent, 
-    currentCalling,
+    markServed,
     updateStaffStatus
   } = useQueue();
   
@@ -61,6 +63,9 @@ export const StaffDashboard: React.FC = () => {
   };
 
   if (!mounted) return null;
+
+  // Find the specific client currently being called by THIS staff member
+  const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedStaff === staffName);
 
   if (!isLoggedIn) {
     return (
@@ -118,46 +123,57 @@ export const StaffDashboard: React.FC = () => {
           <CardContent>
             <div className="flex flex-col md:flex-row items-center gap-8 py-4">
               <div className="bg-white/20 backdrop-blur-md rounded-2xl p-8 text-center min-w-[200px] border border-white/30 relative">
-                {currentCalling?.serviceType === 'Priority' && (
+                {myCurrentClient?.serviceType === 'Priority' && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                     <Badge className="bg-orange-500 animate-bounce">URGENT NEED</Badge>
                   </div>
                 )}
                 <p className="text-xs font-bold uppercase tracking-widest text-white/80 mb-2">Active</p>
                 <h2 className="text-6xl font-headline font-black">
-                  {currentCalling ? `#${currentCalling.number.toString().padStart(3, '0')}` : '---'}
+                  {myCurrentClient ? `#${myCurrentClient.number.toString().padStart(3, '0')}` : '---'}
                 </h2>
                 <div className="mt-2 flex flex-col items-center gap-1">
-                  <p className="font-medium opacity-90">{currentCalling ? currentCalling.name : 'Ready for Next'}</p>
-                  {currentCalling && getServiceBadge(currentCalling.serviceType)}
+                  <p className="font-medium opacity-90">{myCurrentClient ? myCurrentClient.name : 'Ready for Next'}</p>
+                  {myCurrentClient && getServiceBadge(myCurrentClient.serviceType)}
                 </div>
               </div>
 
-              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-                <Button 
-                  size="lg" 
-                  onClick={() => callNext(staffName, counter)}
-                  className="bg-white text-primary hover:bg-white/90 h-20 text-xl font-bold rounded-xl shadow-xl transition-all active:scale-95"
-                >
-                  <Play className="mr-2 fill-current" /> Call Next
-                </Button>
-                <div className="grid grid-cols-2 gap-3">
-                  <Button variant="outline" disabled={!currentCalling} onClick={() => currentCalling && skipCurrent(currentCalling.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-20 rounded-xl">
-                    <div className="flex flex-col items-center"><SkipForward className="mb-1" /><span className="text-xs">Skip</span></div>
+              <div className="flex-1 grid grid-cols-1 gap-4 w-full">
+                {myCurrentClient ? (
+                  <Button 
+                    size="lg" 
+                    onClick={() => markServed(myCurrentClient.id)}
+                    className="bg-green-500 text-white hover:bg-green-600 h-20 text-xl font-bold rounded-xl shadow-xl transition-all active:scale-95"
+                  >
+                    <CheckCircle className="mr-2" /> Finish Transaction
                   </Button>
-                  <Button variant="outline" disabled={!currentCalling} onClick={() => currentCalling && recallCurrent(currentCalling.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-20 rounded-xl">
-                    <div className="flex flex-col items-center"><RefreshCcw className="mb-1" /><span className="text-xs">Recall</span></div>
+                ) : (
+                  <Button 
+                    size="lg" 
+                    onClick={() => callNext(staffName, counter)}
+                    className="bg-white text-primary hover:bg-white/90 h-20 text-xl font-bold rounded-xl shadow-xl transition-all active:scale-95"
+                  >
+                    <Play className="mr-2 fill-current" /> Call Next Customer
+                  </Button>
+                )}
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <Button variant="outline" disabled={!myCurrentClient} onClick={() => myCurrentClient && skipCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-16 rounded-xl">
+                    <div className="flex flex-col items-center"><SkipForward className="mb-1" size={18} /><span className="text-[10px] uppercase font-bold tracking-widest">Skip</span></div>
+                  </Button>
+                  <Button variant="outline" disabled={!myCurrentClient} onClick={() => myCurrentClient && recallCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-16 rounded-xl">
+                    <div className="flex flex-col items-center"><RefreshCcw className="mb-1" size={18} /><span className="text-[10px] uppercase font-bold tracking-widest">Recall</span></div>
                   </Button>
                 </div>
               </div>
             </div>
 
-            {currentCalling?.situation && (
+            {myCurrentClient?.situation && (
               <div className="mt-6 bg-white/10 p-4 rounded-xl border border-white/20 flex items-start gap-3">
                 <MessageSquareText className="shrink-0 text-white/70" size={20} />
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest opacity-70">Client Reason / Needs</p>
-                  <p className="text-sm font-medium italic">"{currentCalling.situation}"</p>
+                  <p className="text-sm font-medium italic">"{myCurrentClient.situation}"</p>
                 </div>
               </div>
             )}

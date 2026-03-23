@@ -111,10 +111,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     setQueue(prev => prev.map(q => {
-      // Mark current calling as served if it matches this staff member
-      if (q.status === 'calling' && q.assignedStaff === staffName) {
-        return { ...q, status: 'served', servedAt: new Date() };
-      }
       // Call the new one
       if (q.id === nextWaiting.id) return { 
         ...q, 
@@ -134,6 +130,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const skipCurrent = (id: string) => {
     setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'skipped', servedAt: new Date() } : q));
+    toast({ title: "Customer Skipped", description: "This ticket has been marked as skipped." });
   };
 
   const recallCurrent = (id: string) => {
@@ -142,6 +139,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const markServed = (id: string) => {
     setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served', servedAt: new Date() } : q));
+    toast({ title: "Transaction Complete", description: "Customer has been served successfully." });
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
