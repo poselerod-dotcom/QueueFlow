@@ -128,7 +128,12 @@ export default function JoinPage() {
                 <div className="grid grid-cols-1 gap-2">
                   {desks.map((deskId) => {
                     const officer = staff.find(s => s.counter === deskId && s.status !== 'offline');
-                    const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
+                    // STRICTER BUSY CHECK: Only busy if the ACTIVE online officer has a 'calling' ticket
+                    const activeClient = queue.find(q => 
+                      q.status === 'calling' && 
+                      q.assignedCounter === deskId && 
+                      officer && q.assignedStaff === officer.name
+                    );
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
                     const isStaffOnline = !!officer && officer.status === 'online';

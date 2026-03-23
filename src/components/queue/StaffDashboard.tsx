@@ -59,7 +59,6 @@ export const StaffDashboard: React.FC = () => {
     isInitialLoading
   } = useQueue();
   
-  // Read session data immediately to prevent flickering
   const [staffId, setStaffId] = useState<string | null>(() => {
     if (typeof window !== 'undefined') return sessionStorage.getItem('session-staff-id');
     return null;
@@ -78,7 +77,6 @@ export const StaffDashboard: React.FC = () => {
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(new Date());
 
-  // Find current session staff
   const me = staff.find(s => s.id === staffId);
 
   useEffect(() => {
@@ -87,16 +85,13 @@ export const StaffDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // HEARTBEAT SYSTEM
   useEffect(() => {
     if (!staffId || userRole !== 'staff' || !mounted) return;
 
     const heartbeat = setInterval(() => {
       const docRef = doc(db, 'staffMembers', staffId);
-      updateDoc(docRef, { updatedAt: serverTimestamp() }).catch(() => {
-        // Silent catch for intermittent connectivity
-      });
-    }, 5000); // Pulse every 5 seconds
+      updateDoc(docRef, { updatedAt: serverTimestamp() }).catch(() => {});
+    }, 5000);
 
     return () => clearInterval(heartbeat);
   }, [staffId, userRole, mounted, db]);
@@ -145,10 +140,8 @@ export const StaffDashboard: React.FC = () => {
 
   if (!mounted) return null;
 
-  // SOURCE OF TRUTH: If we have a session, we show the dashboard. Period.
   const hasActiveSession = !!staffId && (userRole === 'staff' || userRole === 'admin');
 
-  // 1. Only show Login if NO session exists
   if (!hasActiveSession) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[70vh]">
@@ -178,7 +171,6 @@ export const StaffDashboard: React.FC = () => {
     );
   }
 
-  // 2. Main Dashboard UI (Loaded immediately if session exists)
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
   
@@ -188,7 +180,10 @@ export const StaffDashboard: React.FC = () => {
   };
 
   const elapsed = myCurrentClient ? getElapsedSeconds(myCurrentClient.calledAt) : 0;
-  const remaining = Math.max(0, CALL_TIMEOUT_SECONDS - elapsed);
+  
+  // FEATURE: SHUTDOWN TIMER TO 1 MINUTE (60s) IF ACKNOWLEDGED
+  const initialTimeLimit = myCurrentClient?.acknowledged ? 60 : CALL_TIMEOUT_SECONDS;
+  const remaining = Math.max(0, initialTimeLimit - elapsed);
   const isTimeout = remaining === 0;
 
   const formatTime = (seconds: number) => {

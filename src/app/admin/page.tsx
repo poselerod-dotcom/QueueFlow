@@ -282,7 +282,8 @@ export default function AdminPage() {
                   <p className="text-xs text-slate-500 italic text-center py-4">No staff currently online.</p>
                 ) : (
                   activeStaff.map(s => {
-                    const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name);
+                    // STRICTER BUSY CHECK: Only busy if the staff s.name is the one in 'calling' state
+                    const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name && q.assignedCounter === s.counter);
                     const isOnBreak = s.status === 'break';
                     return (
                       <Link key={s.id} href={`/profile/${s.name}`} className={cn(

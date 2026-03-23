@@ -77,7 +77,10 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
 
   // Calculate elapsed time for the call
   const elapsed = isCalling && customer.calledAt ? Math.floor((now.getTime() - customer.calledAt.getTime()) / 1000) : 0;
-  const remaining = Math.max(0, CALL_TIMEOUT_SECONDS - elapsed);
+  
+  // FEATURE: SHUTDOWN TIMER TO 1 MINUTE (60s) IF ACKNOWLEDGED
+  const initialTimeLimit = isAcknowledged ? 60 : CALL_TIMEOUT_SECONDS;
+  const remaining = Math.max(0, initialTimeLimit - elapsed);
   const isTimeout = remaining === 0;
 
   const formatTime = (seconds: number) => {
@@ -219,7 +222,12 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                 <div className="grid grid-cols-3 gap-2">
                   {desks.map((deskId) => {
                     const officer = staff.find(s => s.counter === deskId && s.status !== 'offline');
-                    const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
+                    // STRICTER BUSY CHECK: Only busy if the ACTIVE online officer has a 'calling' ticket
+                    const activeClient = queue.find(q => 
+                      q.status === 'calling' && 
+                      q.assignedCounter === deskId && 
+                      officer && q.assignedStaff === officer.name
+                    );
                     
                     const isStaffOnline = !!officer && officer.status === 'online';
                     const isStaffOnBreak = !!officer && officer.status === 'break';
