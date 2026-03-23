@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { QrCode, ArrowRight, Clock, RefreshCcw, UserPlus, BellRing, CheckCircle2, TrendingDown } from "lucide-react";
+import { QrCode, ArrowRight, Clock, RefreshCcw, UserPlus, BellRing, CheckCircle2, TrendingDown, Smartphone } from "lucide-react";
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { useQueue } from '@/lib/queue-context';
@@ -60,9 +60,14 @@ export default function Home() {
                <span className="text-[10px] font-bold uppercase text-slate-500">Live Traffic: {trafficLevel}</span>
              </div>
           </div>
-          <Button asChild size="sm" className="rounded-full px-6">
-            <Link href="/join">Join the Queue</Link>
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button asChild variant="ghost" size="sm" className="hidden sm:flex rounded-full text-slate-600 font-bold">
+              <Link href="/check-in"><QrCode className="mr-2 w-4 h-4" /> Kiosk QR</Link>
+            </Button>
+            <Button asChild size="sm" className="rounded-full px-6">
+              <Link href="/join">Join the Queue</Link>
+            </Button>
+          </div>
         </div>
       </nav>
 
@@ -88,17 +93,26 @@ export default function Home() {
               <Button asChild size="lg" className="h-14 px-8 text-lg font-bold rounded-xl shadow-xl shadow-primary/20">
                 <Link href="/join">Join the Queue Now <ArrowRight className="ml-2 w-5 h-5" /></Link>
               </Button>
-              <div className="flex items-center gap-4 bg-white/50 px-6 py-2 rounded-xl border border-white">
-                 <div className="text-center">
-                   <p className="text-[10px] font-black text-slate-400 uppercase">Currently Waiting</p>
-                   <p className="text-xl font-headline font-bold text-primary">{queue.filter(q => q.status === 'waiting').length}</p>
-                 </div>
-                 <div className="w-px h-8 bg-slate-200" />
-                 <div className="text-center">
-                   <p className="text-[10px] font-black text-slate-400 uppercase">Avg. Service</p>
-                   <p className="text-xl font-headline font-bold text-primary">4m</p>
-                 </div>
-              </div>
+              <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg font-bold rounded-xl border-primary/20 hover:bg-primary/5 text-primary">
+                <Link href="/check-in"><Smartphone className="mr-2 w-5 h-5" /> Digital Check-In QR</Link>
+              </Button>
+            </div>
+            
+            <div className="flex items-center gap-4 bg-white/50 px-6 py-4 rounded-xl border border-white max-w-sm">
+               <div className="text-center">
+                 <p className="text-[10px] font-black text-slate-400 uppercase">Currently Waiting</p>
+                 <p className="text-xl font-headline font-bold text-primary">{queue.filter(q => q.status === 'waiting').length}</p>
+               </div>
+               <div className="w-px h-8 bg-slate-200" />
+               <div className="text-center">
+                 <p className="text-[10px] font-black text-slate-400 uppercase">Avg. Service</p>
+                 <p className="text-xl font-headline font-bold text-primary">4m</p>
+               </div>
+               <div className="w-px h-8 bg-slate-200" />
+               <div className="text-center">
+                 <p className="text-[10px] font-black text-slate-400 uppercase">Status</p>
+                 <p className="text-xl font-headline font-bold text-green-500">Live</p>
+               </div>
             </div>
           </div>
           <div className="relative h-[500px] w-full hidden lg:block">
