@@ -8,6 +8,7 @@ import { Settings, Bell, Search, User, ShieldCheck, RefreshCcw, ArrowLeft, Chevr
 import Link from 'next/link';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
