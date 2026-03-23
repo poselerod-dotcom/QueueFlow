@@ -59,9 +59,22 @@ export const StaffDashboard: React.FC = () => {
     isInitialLoading
   } = useQueue();
   
-  const [staffName, setStaffName] = useState('');
-  const [counter, setCounter] = useState('');
-  const [staffId, setStaffId] = useState<string | null>(null);
+  // Read session data immediately to prevent flickering
+  const [staffId, setStaffId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') return sessionStorage.getItem('session-staff-id');
+    return null;
+  });
+  
+  const [staffName, setStaffName] = useState(() => {
+    if (typeof window !== 'undefined') return sessionStorage.getItem('session-staff-name') || '';
+    return '';
+  });
+  
+  const [counter, setCounter] = useState(() => {
+    if (typeof window !== 'undefined') return sessionStorage.getItem('session-staff-counter') || '';
+    return '';
+  });
+
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(new Date());
 
@@ -70,16 +83,6 @@ export const StaffDashboard: React.FC = () => {
 
   useEffect(() => {
     setMounted(true);
-    const savedId = sessionStorage.getItem('session-staff-id');
-    const savedName = sessionStorage.getItem('session-staff-name');
-    const savedCounter = sessionStorage.getItem('session-staff-counter');
-    
-    if (savedId && savedName && savedCounter) {
-      setStaffId(savedId);
-      setStaffName(savedName);
-      setCounter(savedCounter);
-    }
-
     const interval = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
@@ -124,9 +127,6 @@ export const StaffDashboard: React.FC = () => {
   const handleLogout = () => {
     if (staffId) {
       logoutStaff(staffId);
-      setUserRole('none');
-      sessionStorage.clear();
-      setStaffId(null);
     }
   };
 
@@ -144,6 +144,7 @@ export const StaffDashboard: React.FC = () => {
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
   
+  // A staff member is logged in if we have a role and we've found their record in the staff list
   const isLoggedIn = userRole === 'staff' && !!me;
 
   const getElapsedSeconds = (calledAt?: Date) => {
@@ -161,18 +162,18 @@ export const StaffDashboard: React.FC = () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Only show the intrusive loader if we have absolutely zero data from Firebase 
-  // and we are attempting a session recovery.
+  // If we're loading but we THINK we have a session, show a non-intrusive indicator
   if (isInitialLoading && !!staffId && userRole === 'staff') {
     return (
-      <div className="p-8 flex flex-col items-center justify-center min-h-[70vh] text-slate-500 gap-4">
-        <Loader2 className="w-10 h-10 animate-spin text-primary" />
-        <p className="font-bold animate-pulse">Connecting to Desk...</p>
+      <div className="p-8 flex flex-col items-center justify-center min-h-[50vh] text-slate-500 gap-4">
+        <Loader2 className="w-8 h-8 animate-spin text-primary opacity-50" />
+        <p className="text-xs font-bold animate-pulse opacity-50">Restoring Session...</p>
       </div>
     );
   }
 
-  if (!isLoggedIn) {
+  // If we aren't loading and we don't have a staff record, show login
+  if (!isLoggedIn && !isInitialLoading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[70vh]">
         <Card className="w-full max-w-md border-none shadow-2xl">
@@ -200,6 +201,9 @@ export const StaffDashboard: React.FC = () => {
       </div>
     );
   }
+
+  // If we are still waiting for a match but aren't logged in, show nothing yet to prevent flickering
+  if (!isLoggedIn) return null;
 
   const waitingQueue = queue.filter(q => 
     q.status === 'waiting' && 

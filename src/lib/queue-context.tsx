@@ -81,7 +81,15 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const db = useFirestore();
   const auth = useAuth();
   const { user } = useUser();
-  const [userRole, setUserRoleState] = useState<UserRole>('none');
+  
+  // Initialize role immediately from session storage to avoid flickers
+  const [userRole, setUserRoleState] = useState<UserRole>(() => {
+    if (typeof window !== 'undefined') {
+      return (sessionStorage.getItem('queue-flow-role') as UserRole) || 'none';
+    }
+    return 'none';
+  });
+  
   const [now, setNow] = useState(new Date());
 
   // Heartbeat timer for staleness check
@@ -90,11 +98,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => clearInterval(interval);
   }, []);
 
-  // Load role from session storage on mount
   useEffect(() => {
-    const savedRole = sessionStorage.getItem('queue-flow-role') as UserRole;
-    if (savedRole) setUserRoleState(savedRole);
-    
     // Auto-sign in anonymously for access control basics
     if (!user) {
       initiateAnonymousSignIn(auth);
@@ -267,6 +271,9 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const docRef = doc(db, 'staffMembers', id);
     updateDoc(docRef, { status: 'offline', updatedAt: serverTimestamp() });
     setUserRole('none');
+    sessionStorage.removeItem('session-staff-id');
+    sessionStorage.removeItem('session-staff-name');
+    sessionStorage.removeItem('session-staff-counter');
   };
 
   const currentCalling = useMemo(() => queue.find(q => q.status === 'calling') || null, [queue]);
