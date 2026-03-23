@@ -1,16 +1,17 @@
 
 "use client"
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, AlertCircle, CheckCircle2, User, MapPin, MonitorCheck } from "lucide-react";
-import { useQueue, QueueItem } from '@/lib/queue-context';
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, Info } from "lucide-react";
+import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
   const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall } = useQueue();
@@ -21,39 +22,21 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   
   const customer = queue.find(q => q.id === customerId);
   const position = getQueuePosition(customerId);
-
-  // Unique active staff by counter to prevent duplicates in UI
-  const uniqueActiveStaff = useMemo(() => {
-    const activeMap = new Map();
-    staff.filter(s => s.status === 'online').forEach(s => {
-      activeMap.set(s.counter, s);
-    });
-    return Array.from(activeMap.values()).sort((a, b) => parseInt(a.counter) - parseInt(b.counter));
-  }, [staff, queue]);
+  const desks = ['01', '02', '03'];
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Effect to handle notification when called
   useEffect(() => {
     if (customer?.status === 'calling' && !hasNotifiedCall) {
       setHasNotifiedCall(true);
-      
       toast({
         title: "🔔 IT'S YOUR TURN!",
         description: `Please proceed to Counter ${customer.assignedCounter}. Officer ${customer.assignedStaff} is waiting.`,
         duration: 10000,
       });
-
-      if ('vibrate' in navigator) {
-        navigator.vibrate([200, 100, 200, 100, 200]);
-      }
-
-      try {
-        const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-        audio.play().catch(e => console.log('Audio autoplay blocked'));
-      } catch (e) {}
+      if ('vibrate' in navigator) navigator.vibrate([200, 100, 200, 100, 200]);
     }
 
     if (position === 1 && !hasNotifiedNext && customer?.status === 'waiting') {
@@ -176,41 +159,56 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                    <MonitorCheck size={14} /> Live Counter Tracker
+                    <MonitorCheck size={14} /> Live Branch Activity
                   </h4>
-                  <Badge variant="outline" className="text-[8px] opacity-70">REAL-TIME</Badge>
+                  <Badge variant="outline" className="text-[8px] opacity-70">LIVE UPDATES</Badge>
                 </div>
-                <ScrollArea className="w-full whitespace-nowrap pb-2">
-                  <div className="flex gap-2">
-                    {uniqueActiveStaff.map((s) => {
-                      const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
-                      const isAssignedToMe = customer.assignedCounter === s.counter && isCalling;
-                      
-                      return (
-                        <div
-                          key={s.counter}
-                          className={cn(
-                            "flex flex-col items-center justify-center p-3 rounded-xl border transition-all min-w-[90px]",
-                            isAssignedToMe 
-                              ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
-                              : isBusy 
-                                ? "bg-orange-50 border-orange-100 opacity-80" 
-                                : "bg-white border-slate-100 shadow-sm"
-                          )}
-                        >
-                          <span className={cn("text-[8px] font-black uppercase opacity-70", isAssignedToMe ? "text-white" : "text-slate-500")}>Counter</span>
-                          <span className="text-xl font-headline font-black leading-none my-1">{s.counter}</span>
-                          <div className="flex items-center gap-1 mt-1">
-                            <div className={cn("w-1.5 h-1.5 rounded-full", isBusy ? "bg-orange-500" : "bg-green-500")} />
-                            <span className={cn("text-[8px] font-bold uppercase", isAssignedToMe ? "text-white" : isBusy ? "text-orange-600" : "text-green-600")}>
-                              {isBusy ? 'Busy' : 'Free'}
+                
+                <div className="grid grid-cols-3 gap-2">
+                  {desks.map((deskId) => {
+                    const isStaffOnline = staff.some(s => s.counter === deskId && s.status === 'online');
+                    const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
+                    const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
+                    const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
+                    const isBusy = !!activeClient;
+                    const isAssignedToMe = customer.assignedCounter === deskId && isCalling;
+                    
+                    return (
+                      <div
+                        key={deskId}
+                        className={cn(
+                          "flex flex-col items-center justify-center p-3 rounded-xl border transition-all",
+                          isAssignedToMe 
+                            ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
+                            : !isStaffOnline
+                              ? "bg-slate-50 border-slate-100 opacity-40"
+                              : isAlmostFinish 
+                                ? "bg-blue-50 border-blue-200"
+                                : isBusy 
+                                  ? "bg-orange-50 border-orange-100" 
+                                  : "bg-white border-slate-100 shadow-sm"
+                        )}
+                      >
+                        <span className={cn("text-[8px] font-black uppercase opacity-70", isAssignedToMe ? "text-white" : "text-slate-500")}>Desk</span>
+                        <span className="text-xl font-headline font-black leading-none my-1">{deskId}</span>
+                        <div className="flex flex-col items-center gap-1 mt-1">
+                          <div className="flex items-center gap-1">
+                            <div className={cn(
+                              "w-1.5 h-1.5 rounded-full",
+                              !isStaffOnline ? "bg-slate-300" : isAlmostFinish ? "bg-blue-500 animate-pulse" : isBusy ? "bg-orange-500" : "bg-green-500"
+                            )} />
+                            <span className={cn("text-[8px] font-bold uppercase", isAssignedToMe ? "text-white" : !isStaffOnline ? "text-slate-400" : isAlmostFinish ? "text-blue-600" : isBusy ? "text-orange-600" : "text-green-600")}>
+                              {!isStaffOnline ? 'Off' : isAlmostFinish ? 'Soon' : isBusy ? 'Busy' : 'Free'}
                             </span>
                           </div>
+                          <div className={cn("text-[8px] font-black opacity-60", isAssignedToMe ? "text-white" : "text-slate-400")}>
+                            {waitingCount} wait
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="space-y-2">

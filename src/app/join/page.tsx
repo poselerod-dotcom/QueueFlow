@@ -3,17 +3,18 @@
 
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQueue, ServiceType } from '@/lib/queue-context';
+import { useQueue, ServiceType, QueueItem } from '@/lib/queue-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck, Users, Info } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function JoinPage() {
   const [name, setName] = useState('');
@@ -23,14 +24,7 @@ export default function JoinPage() {
   const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
-  // Unique active staff by counter to prevent duplicates in UI
-  const uniqueActiveStaff = useMemo(() => {
-    const activeMap = new Map();
-    staff.filter(s => s.status === 'online').forEach(s => {
-      activeMap.set(s.counter, s);
-    });
-    return Array.from(activeMap.values()).sort((a, b) => parseInt(a.counter) - parseInt(b.counter));
-  }, [staff, queue]);
+  const desks = ['01', '02', '03'];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,49 +100,89 @@ export default function JoinPage() {
               </div>
 
               <div className="space-y-3">
-                <Label className="text-slate-700 font-bold flex items-center justify-between">
-                  Target a Counter (Optional)
-                  <Badge variant="outline" className="text-[10px] text-green-600 border-green-200">
-                    <MonitorCheck size={10} className="mr-1" /> {uniqueActiveStaff.length} Online
-                  </Badge>
-                </Label>
-                <ScrollArea className="w-full whitespace-nowrap pb-2">
-                  <div className="flex gap-2">
-                    {uniqueActiveStaff.length === 0 ? (
-                      <p className="text-xs text-muted-foreground italic p-2">No counters currently active.</p>
-                    ) : (
-                      uniqueActiveStaff.map((s) => {
-                        const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
-                        const isSelected = preferredCounter === s.counter;
-                        return (
-                          <button
-                            key={s.counter}
-                            type="button"
-                            onClick={() => setPreferredCounter(preferredCounter === s.counter ? '' : s.counter)}
-                            className={cn(
-                              "flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all min-w-[100px] relative",
-                              isSelected 
-                                ? "border-primary bg-primary text-white shadow-lg" 
-                                : isBusy 
-                                  ? "border-orange-100 bg-orange-50/50 hover:border-orange-200"
-                                  : "border-slate-100 bg-white hover:border-primary/30"
-                            )}
-                          >
-                            <span className={cn("text-[8px] font-black uppercase tracking-tighter opacity-70", isSelected ? "text-white" : "text-slate-500")}>Counter Desk</span>
-                            <span className="text-2xl font-headline font-black leading-none my-1">{s.counter}</span>
-                            <div className="flex items-center gap-1.5 mt-1">
-                              <div className={cn("w-1.5 h-1.5 rounded-full", isBusy ? "bg-orange-500" : "bg-green-500")} />
-                              <span className={cn("text-[9px] font-bold uppercase", isSelected ? "text-white/80" : isBusy ? "text-orange-600" : "text-green-600")}>
-                                {isBusy ? 'Busy' : 'Free'}
-                              </span>
+                <div className="flex items-center justify-between">
+                  <Label className="text-slate-700 font-bold">Select Service Desk</Label>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Info size={14} className="text-slate-400 cursor-help" />
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-[200px] text-[10px]">
+                        Choose a specific desk or leave unselected for the first available officer.
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+                
+                <div className="grid grid-cols-1 gap-2">
+                  {desks.map((deskId) => {
+                    const isStaffOnline = staff.some(s => s.counter === deskId && s.status === 'online');
+                    const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
+                    const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
+                    
+                    // "Almost Finish" logic: If transaction started > 3 minutes ago
+                    const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
+                    const isBusy = !!activeClient;
+                    const isSelected = preferredCounter === deskId;
+
+                    return (
+                      <button
+                        key={deskId}
+                        type="button"
+                        onClick={() => setPreferredCounter(preferredCounter === deskId ? '' : deskId)}
+                        className={cn(
+                          "flex items-center justify-between p-4 rounded-xl border-2 transition-all group relative overflow-hidden",
+                          isSelected 
+                            ? "border-primary bg-primary text-white shadow-xl ring-2 ring-primary/20" 
+                            : !isStaffOnline
+                              ? "border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
+                              : "border-slate-100 bg-white hover:border-primary/30"
+                        )}
+                        disabled={!isStaffOnline}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className={cn(
+                            "w-12 h-12 rounded-full flex flex-col items-center justify-center border-2",
+                            isSelected ? "bg-white text-primary border-white" : "bg-slate-50 text-slate-400 border-slate-100"
+                          )}>
+                            <span className="text-[8px] font-black uppercase leading-none">Desk</span>
+                            <span className="text-xl font-headline font-black leading-none">{deskId}</span>
+                          </div>
+                          
+                          <div className="text-left">
+                            <div className="flex items-center gap-2">
+                              <p className={cn("font-bold text-sm", isSelected ? "text-white" : "text-slate-900")}>
+                                {!isStaffOnline ? 'Desk Offline' : `Counter ${deskId}`}
+                              </p>
+                              {isStaffOnline && (
+                                <div className={cn(
+                                  "w-2 h-2 rounded-full",
+                                  isAlmostFinish ? "bg-blue-400 animate-pulse" : isBusy ? "bg-orange-500" : "bg-green-500"
+                                )} />
+                              )}
                             </div>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </ScrollArea>
-                <p className="text-[10px] text-slate-400 italic">Selecting a desk locks your ticket to that specific officer.</p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <Badge variant="outline" className={cn(
+                                "text-[9px] px-1.5 py-0 border-none",
+                                isSelected ? "bg-white/20 text-white" : isAlmostFinish ? "bg-blue-100 text-blue-700" : isBusy ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"
+                              )}>
+                                {!isStaffOnline ? 'UNAVAILABLE' : isAlmostFinish ? 'FINISHING SOON' : isBusy ? 'ON TRANSACTION' : 'FREE'}
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1">
+                          <div className={cn("flex items-center gap-1.5 px-2 py-1 rounded-lg", isSelected ? "bg-white/20" : "bg-slate-100")}>
+                            <Users size={12} className={isSelected ? "text-white" : "text-primary"} />
+                            <span className={cn("text-xs font-black", isSelected ? "text-white" : "text-slate-700")}>{waitingCount} in line</span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-slate-400 italic text-center mt-2">Selecting a desk locks your ticket to that specific officer.</p>
               </div>
 
               <div className="space-y-2">
