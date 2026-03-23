@@ -20,16 +20,26 @@ export default function JoinPage() {
   const [situation, setSituation] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType>('General');
   const [preferredCounter, setPreferredCounter] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
   const desks = ['1', '2', '3'];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    const customer = addToQueue(name, serviceType, situation, preferredCounter);
-    router.push(`/status/${customer.id}`);
+    if (!name.trim() || isSubmitting) return;
+    
+    setIsSubmitting(true);
+    try {
+      const customer = await addToQueue(name, serviceType, situation, preferredCounter);
+      if (customer && customer.id) {
+        router.push(`/status/${customer.id}`);
+      }
+    } catch (error) {
+      console.error("Error joining queue:", error);
+      setIsSubmitting(false);
+    }
   };
 
   const services: { id: ServiceType, label: string, icon: any, desc: string }[] = [
@@ -64,6 +74,7 @@ export default function JoinPage() {
                   onChange={(e) => setName(e.target.value)}
                   className="h-12 border-primary/20 focus-visible:ring-primary rounded-xl"
                   required
+                  disabled={isSubmitting}
                 />
               </div>
 
@@ -74,6 +85,7 @@ export default function JoinPage() {
                     <button
                       key={s.id}
                       type="button"
+                      disabled={isSubmitting}
                       onClick={() => setServiceType(s.id)}
                       className={cn(
                         "flex items-center gap-4 p-4 rounded-xl border-2 transition-all text-left group",
@@ -139,7 +151,7 @@ export default function JoinPage() {
                                 ? "border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
                                 : "border-slate-100 bg-white hover:border-primary/30"
                         )}
-                        disabled={!officer || isStaffOnBreak}
+                        disabled={!officer || isStaffOnBreak || isSubmitting}
                       >
                         <div className="flex items-center gap-4">
                           <div className={cn(
@@ -191,13 +203,14 @@ export default function JoinPage() {
                     value={situation}
                     onChange={(e) => setSituation(e.target.value)}
                     className="min-h-[80px] border-primary/20 focus-visible:ring-primary rounded-xl pt-10"
+                    disabled={isSubmitting}
                   />
                   <MessageSquare className="absolute top-3 left-3 text-primary/40 w-5 h-5" />
                 </div>
               </div>
 
-              <Button type="submit" size="lg" className="w-full h-14 rounded-xl font-bold text-lg shadow-lg shadow-primary/20">
-                Join Queue <CheckCircle2 className="ml-2 w-5 h-5" />
+              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full h-14 rounded-xl font-bold text-lg shadow-lg shadow-primary/20">
+                {isSubmitting ? "Joining..." : "Join Queue"} <CheckCircle2 className="ml-2 w-5 h-5" />
               </Button>
             </form>
           </CardContent>

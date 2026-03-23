@@ -54,16 +54,19 @@ export function AIAssistant() {
         const serviceType = (result.suggestedService as ServiceType) || 'General';
         const situation = result.situationSummary || "Customer from AI Chat";
         
-        setTimeout(() => {
+        setTimeout(async () => {
           setMessages(prev => [...prev, { 
             role: 'model', 
             content: `I've added you to our ${serviceType} queue. I've also notified our staff: "${situation}".` 
           }]);
           
-          setTimeout(() => {
-            const customer = addToQueue(messages.find(m => m.role === 'user')?.content.substring(0, 15) || "AI Customer", serviceType, situation);
-            router.push(`/status/${customer.id}`);
-            setIsOpen(false);
+          setTimeout(async () => {
+            const userName = messages.find(m => m.role === 'user')?.content.substring(0, 20) || "AI Customer";
+            const customer = await addToQueue(userName, serviceType, situation);
+            if (customer && customer.id) {
+              router.push(`/status/${customer.id}`);
+              setIsOpen(false);
+            }
           }, 2500);
         }, 1000);
       }
