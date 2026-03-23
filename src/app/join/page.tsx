@@ -30,7 +30,7 @@ export default function JoinPage() {
       activeMap.set(s.counter, s);
     });
     return Array.from(activeMap.values()).sort((a, b) => parseInt(a.counter) - parseInt(b.counter));
-  }, [staff]);
+  }, [staff, queue]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,29 +119,36 @@ export default function JoinPage() {
                     ) : (
                       uniqueActiveStaff.map((s) => {
                         const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
+                        const isSelected = preferredCounter === s.counter;
                         return (
                           <button
                             key={s.counter}
                             type="button"
                             onClick={() => setPreferredCounter(preferredCounter === s.counter ? '' : s.counter)}
                             className={cn(
-                              "flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all min-w-[90px] relative",
-                              preferredCounter === s.counter 
-                                ? "border-primary bg-primary text-white" 
+                              "flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all min-w-[100px] relative",
+                              isSelected 
+                                ? "border-primary bg-primary text-white shadow-lg" 
                                 : isBusy 
-                                  ? "border-slate-100 bg-slate-50 opacity-60"
+                                  ? "border-orange-100 bg-orange-50/50 hover:border-orange-200"
                                   : "border-slate-100 bg-white hover:border-primary/30"
                             )}
                           >
-                            <span className="text-[10px] font-black uppercase opacity-70">Desk</span>
-                            <span className="text-xl font-headline font-bold">{s.counter}</span>
-                            <div className={cn("w-1.5 h-1.5 rounded-full mt-1", isBusy ? "bg-orange-400" : "bg-green-400")} />
+                            <span className={cn("text-[8px] font-black uppercase tracking-tighter opacity-70", isSelected ? "text-white" : "text-slate-500")}>Counter Desk</span>
+                            <span className="text-2xl font-headline font-black leading-none my-1">{s.counter}</span>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <div className={cn("w-1.5 h-1.5 rounded-full", isBusy ? "bg-orange-500" : "bg-green-500")} />
+                              <span className={cn("text-[9px] font-bold uppercase", isSelected ? "text-white/80" : isBusy ? "text-orange-600" : "text-green-600")}>
+                                {isBusy ? 'Busy' : 'Free'}
+                              </span>
+                            </div>
                           </button>
                         );
                       })
                     )}
                   </div>
                 </ScrollArea>
+                <p className="text-[10px] text-slate-400 italic">Selecting a desk locks your ticket to that specific officer.</p>
               </div>
 
               <div className="space-y-2">

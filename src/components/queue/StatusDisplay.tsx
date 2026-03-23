@@ -29,7 +29,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
       activeMap.set(s.counter, s);
     });
     return Array.from(activeMap.values()).sort((a, b) => parseInt(a.counter) - parseInt(b.counter));
-  }, [staff]);
+  }, [staff, queue]);
 
   useEffect(() => {
     setMounted(true);
@@ -119,7 +119,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
           </div>
           {customer.preferredCounter && !isCalling && (
             <div className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Targeting Counter {customer.preferredCounter}
+              Directly Queued for Counter {customer.preferredCounter}
             </div>
           )}
         </CardHeader>
@@ -176,7 +176,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                    <MonitorCheck size={14} /> Live Desk Tracker
+                    <MonitorCheck size={14} /> Live Counter Tracker
                   </h4>
                   <Badge variant="outline" className="text-[8px] opacity-70">REAL-TIME</Badge>
                 </div>
@@ -190,20 +190,22 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                         <div
                           key={s.counter}
                           className={cn(
-                            "flex flex-col items-center justify-center p-3 rounded-xl border transition-all min-w-[80px]",
+                            "flex flex-col items-center justify-center p-3 rounded-xl border transition-all min-w-[90px]",
                             isAssignedToMe 
                               ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
                               : isBusy 
-                                ? "bg-slate-50 border-slate-100 opacity-60" 
-                                : "bg-white border-slate-100"
+                                ? "bg-orange-50 border-orange-100 opacity-80" 
+                                : "bg-white border-slate-100 shadow-sm"
                           )}
                         >
-                          <span className="text-[8px] font-black uppercase opacity-70">Desk</span>
-                          <span className="text-lg font-headline font-bold">{s.counter}</span>
-                          <div className={cn("w-1 h-1 rounded-full mt-1", isBusy ? "bg-orange-400" : "bg-green-400")} />
-                          <span className="text-[8px] font-bold mt-1 uppercase tracking-tighter">
-                            {isBusy ? 'Busy' : 'Free'}
-                          </span>
+                          <span className={cn("text-[8px] font-black uppercase opacity-70", isAssignedToMe ? "text-white" : "text-slate-500")}>Counter</span>
+                          <span className="text-xl font-headline font-black leading-none my-1">{s.counter}</span>
+                          <div className="flex items-center gap-1 mt-1">
+                            <div className={cn("w-1.5 h-1.5 rounded-full", isBusy ? "bg-orange-500" : "bg-green-500")} />
+                            <span className={cn("text-[8px] font-bold uppercase", isAssignedToMe ? "text-white" : isBusy ? "text-orange-600" : "text-green-600")}>
+                              {isBusy ? 'Busy' : 'Free'}
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
