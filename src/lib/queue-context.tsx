@@ -72,6 +72,7 @@ type QueueContextType = {
   logoutStaff: (id: string) => void;
   avgServiceTime: number; 
   trafficLevel: 'Quiet' | 'Moderate' | 'Busy';
+  isInitialLoading: boolean;
 };
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
@@ -109,12 +110,14 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const queueQuery = useMemoFirebase(() => {
     return query(collection(db, 'queueItems'), orderBy('joinedAt', 'asc'));
   }, [db]);
-  const { data: rawQueue } = useCollection(queueQuery);
+  const { data: rawQueue, isLoading: isQueueLoading } = useCollection(queueQuery);
 
   const staffQuery = useMemoFirebase(() => {
     return query(collection(db, 'staffMembers'));
   }, [db]);
-  const { data: rawStaff } = useCollection(staffQuery);
+  const { data: rawStaff, isLoading: isStaffLoading } = useCollection(staffQuery);
+
+  const isInitialLoading = isQueueLoading || isStaffLoading;
 
   // --- Process Firestore Timestamps ---
   const queue = useMemo(() => {
@@ -130,7 +133,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const staff = useMemo(() => {
     if (!rawStaff) return [];
     
-    const STALE_THRESHOLD_MS = 20000; // 20 seconds staleness threshold
+    // Increased staleness threshold to 1 minute for better stability
+    const STALE_THRESHOLD_MS = 60000; 
 
     return rawStaff
       .map(member => ({
@@ -138,11 +142,9 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updatedAt: (member.updatedAt as Timestamp)?.toDate(),
       }))
       .filter(member => {
-        // If they are explicitly offline, hide them
         if (member.status === 'offline') return false;
         if (!member.updatedAt) return false;
         
-        // Heartbeat staleness check: if they haven't updated in 20s, they are effectively offline
         const isStale = (now.getTime() - member.updatedAt.getTime()) > STALE_THRESHOLD_MS;
         return !isStale;
       }) as StaffMember[];
@@ -244,8 +246,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    // Occupied logic: Check if ANY OTHER staff ID is currently online at this counter.
-    // Use the filtered 'staff' list which already excludes stale/offline members.
     const occupant = staff.find(s => s.counter === newStaff.counter);
     const isOccupiedByOther = occupant && occupant.id !== newStaff.id;
 
@@ -265,7 +265,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const logoutStaff = (id: string) => {
     const docRef = doc(db, 'staffMembers', id);
-    // Directly update Firestore to offline
     updateDoc(docRef, { status: 'offline', updatedAt: serverTimestamp() });
     setUserRole('none');
   };
@@ -283,7 +282,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <QueueContext.Provider value={{ 
       queue, staff, userRole, setUserRole, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
       acknowledgeCall, currentCalling, getQueuePosition, updateStaffStatus, logoutStaff,
-      avgServiceTime, trafficLevel
+      avgServiceTime, trafficLevel, isInitialLoading
     }}>
       {children}
     </QueueContext.Provider>

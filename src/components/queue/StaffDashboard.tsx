@@ -55,7 +55,8 @@ export const StaffDashboard: React.FC = () => {
     recallCurrent, 
     markServed,
     updateStaffStatus,
-    logoutStaff
+    logoutStaff,
+    isInitialLoading
   } = useQueue();
   
   const [staffName, setStaffName] = useState('');
@@ -64,7 +65,7 @@ export const StaffDashboard: React.FC = () => {
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(new Date());
 
-  // Sync internal state with Context when Context changes
+  // Find current session staff
   const me = staff.find(s => s.id === staffId);
 
   useEffect(() => {
@@ -84,7 +85,6 @@ export const StaffDashboard: React.FC = () => {
   }, []);
 
   // HEARTBEAT SYSTEM
-  // This ensures the desk stays "online" in the UI. 
   useEffect(() => {
     if (!staffId || userRole !== 'staff' || !mounted) return;
 
@@ -102,7 +102,6 @@ export const StaffDashboard: React.FC = () => {
     e.preventDefault();
     if (!staffName || !counter) return;
     
-    // Check if we already have a session ID, if not create one
     const existingId = sessionStorage.getItem('session-staff-id');
     const newId = existingId || Math.random().toString(36).substr(2, 9);
     
@@ -145,12 +144,8 @@ export const StaffDashboard: React.FC = () => {
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
   
-  // A user is logged in if they have a role AND we found their staff record in Firestore
   const isLoggedIn = userRole === 'staff' && !!me;
-  // We are "Loading" if we have a staff ID but the Firestore sync hasn't found 'me' yet
-  const isLoading = userRole === 'staff' && !me && !!staffId;
 
-  // Calculate elapsed time for the current call
   const getElapsedSeconds = (calledAt?: Date) => {
     if (!calledAt) return 0;
     return Math.floor((now.getTime() - calledAt.getTime()) / 1000);
@@ -166,11 +161,13 @@ export const StaffDashboard: React.FC = () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  if (isLoading) {
+  // Only show the intrusive loader if we have absolutely zero data from Firebase 
+  // and we are attempting a session recovery.
+  if (isInitialLoading && !!staffId && userRole === 'staff') {
     return (
       <div className="p-8 flex flex-col items-center justify-center min-h-[70vh] text-slate-500 gap-4">
         <Loader2 className="w-10 h-10 animate-spin text-primary" />
-        <p className="font-bold animate-pulse">Synchronizing Desk Session...</p>
+        <p className="font-bold animate-pulse">Connecting to Desk...</p>
       </div>
     );
   }
