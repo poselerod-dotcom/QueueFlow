@@ -158,7 +158,7 @@ export const StaffDashboard: React.FC = () => {
           "border-none shadow-lg text-white transition-all duration-500",
           isOnBreak ? "bg-slate-700" : "bg-gradient-to-br from-primary to-primary/80"
         )}>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div>
                 <CardTitle className="text-3xl font-headline">Counter {counter}</CardTitle>
@@ -170,18 +170,23 @@ export const StaffDashboard: React.FC = () => {
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <Button 
                 variant="outline" 
                 size="sm" 
                 onClick={toggleBreak} 
                 disabled={!!myCurrentClient}
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-xl"
+                className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-xl h-9"
               >
                 {isOnBreak ? <><RotateCcw size={16} className="mr-2" /> Resume</> : <><Coffee size={16} className="mr-2" /> Take Break</>}
               </Button>
-              <Button variant="ghost" size="icon" onClick={handleLogout} className="text-white hover:bg-white/10 rounded-xl">
-                <LogOut size={20} />
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleLogout} 
+                className="bg-red-500/20 border-red-500/30 text-white hover:bg-red-500/40 rounded-xl h-9 font-bold"
+              >
+                <LogOut size={16} className="mr-2" /> Close Counter
               </Button>
             </div>
           </CardHeader>
