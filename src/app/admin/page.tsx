@@ -21,7 +21,9 @@ import {
   History,
   Zap,
   UserCheck,
-  Coffee
+  Coffee,
+  QrCode,
+  ExternalLink
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -107,11 +109,19 @@ export default function AdminPage() {
             <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-[0.2em]">Administrative Headquarters</p>
           </div>
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" size="sm" asChild className="rounded-xl font-bold">
-            <Link href="/profile/Admin">My Profile</Link>
+        <div className="flex items-center gap-4">
+          <Button asChild variant="outline" size="sm" className="rounded-xl font-bold border-primary/20 text-primary">
+            <Link href="/check-in" target="_blank">
+              <QrCode size={16} className="mr-2" /> Open Branch Kiosk <ExternalLink size={12} className="ml-2 opacity-50" />
+            </Link>
           </Button>
-          <Button variant="ghost" onClick={() => setIsAuthenticated(false)} className="text-destructive font-bold">Logout</Button>
+          <div className="h-6 w-px bg-slate-200" />
+          <div className="flex gap-3">
+            <Button variant="outline" size="sm" asChild className="rounded-xl font-bold">
+              <Link href="/profile/Admin">My Profile</Link>
+            </Button>
+            <Button variant="ghost" onClick={() => setIsAuthenticated(false)} className="text-destructive font-bold">Logout</Button>
+          </div>
         </div>
       </nav>
 
@@ -263,7 +273,7 @@ export default function AdminPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {activeStaff.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">No staff currently online.</p>
+                  <p className="text-xs text-slate-500 italic text-center py-4">No staff currently online.</p>
                 ) : (
                   activeStaff.map(s => {
                     const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name);

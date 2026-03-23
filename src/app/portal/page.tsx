@@ -5,7 +5,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Monitor, ShieldCheck, ArrowRight, Building2, RefreshCcw, User } from "lucide-react";
+import { Monitor, ShieldCheck, ArrowRight, Building2, RefreshCcw, User, QrCode } from "lucide-react";
 
 export default function PersonnelPortal() {
   return (
@@ -18,7 +18,7 @@ export default function PersonnelPortal() {
         <p className="text-slate-400 font-medium max-w-sm">Authorized Bank of City personnel only. Please select your workspace below.</p>
       </div>
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 w-full max-w-6xl">
+      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl">
         <Card className="bg-slate-800 border-slate-700 text-white hover:border-primary/50 transition-all group overflow-hidden">
           <CardHeader className="pb-4">
             <div className="w-12 h-12 bg-blue-500/10 text-blue-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -48,6 +48,23 @@ export default function PersonnelPortal() {
             <Button asChild className="w-full h-14 bg-primary hover:bg-primary/90 rounded-xl font-bold text-lg">
               <Link href="/admin" className="flex items-center justify-between">
                 Enter Admin Console <ArrowRight size={20} />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-slate-800 border-slate-700 text-white hover:border-primary/50 transition-all group overflow-hidden">
+          <CardHeader className="pb-4">
+            <div className="w-12 h-12 bg-green-500/10 text-green-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <QrCode size={24} />
+            </div>
+            <CardTitle className="text-2xl font-headline">Branch Kiosk</CardTitle>
+            <CardDescription className="text-slate-400">Display the large QR code at the bank entrance for customer check-in.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full h-14 bg-green-600 hover:bg-green-500 rounded-xl font-bold text-lg">
+              <Link href="/check-in" className="flex items-center justify-between">
+                Open Kiosk Mode <ArrowRight size={20} />
               </Link>
             </Button>
           </CardContent>
