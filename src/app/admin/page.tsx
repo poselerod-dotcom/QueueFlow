@@ -21,7 +21,8 @@ import {
   ChevronRight,
   Clock,
   Timer,
-  MonitorCheck
+  MonitorCheck,
+  History
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -162,8 +163,10 @@ export default function AdminPage() {
             <CardHeader className="border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-xl font-headline">Transaction Aspect Tracking</CardTitle>
-                  <CardDescription>Real-time log of customer needs and service duration</CardDescription>
+                  <CardTitle className="text-xl font-headline flex items-center gap-2">
+                    <History className="text-primary" size={24} /> Transaction Aspect Tracking
+                  </CardTitle>
+                  <CardDescription>Real-time log of all customer activities and service history</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -174,6 +177,7 @@ export default function AdminPage() {
                     <div className="h-64 flex flex-col items-center justify-center text-slate-400 opacity-50">
                       <AlertCircle size={48} className="mb-4" />
                       <p className="font-bold">No data currently tracked.</p>
+                      <p className="text-xs mt-2">Try joining the queue in another tab to see live updates.</p>
                     </div>
                   ) : (
                     items.map((item) => (
@@ -205,8 +209,8 @@ export default function AdminPage() {
                             <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Transaction Timing</p>
                             <div className="space-y-1">
                               <div className="flex items-center justify-between text-[11px] text-slate-600">
-                                <span className="flex items-center gap-1"><Clock size={10} /> Start:</span>
-                                <span className="font-bold">{item.calledAt ? item.calledAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '---'}</span>
+                                <span className="flex items-center gap-1"><Clock size={10} /> Joined:</span>
+                                <span className="font-bold">{item.joinedAt ? item.joinedAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '---'}</span>
                               </div>
                               <div className="flex items-center justify-between text-[11px] text-slate-600">
                                 <span className="flex items-center gap-1"><Timer size={10} /> Duration:</span>

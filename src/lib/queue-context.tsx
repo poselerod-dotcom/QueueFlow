@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { toast } from '@/hooks/use-toast';
 
 export type ServiceType = 'General' | 'Corporate' | 'Priority';
@@ -52,26 +52,34 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const initialSyncDone = useRef(false);
 
   // Sync state from LocalStorage on mount
   useEffect(() => {
+    if (initialSyncDone.current) return;
+    
     const syncState = () => {
       const saved = localStorage.getItem('queueflow-state');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          setQueue(parsed.queue.map((q: any) => ({ 
-            ...q, 
-            joinedAt: new Date(q.joinedAt),
-            calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
-            servedAt: q.servedAt ? new Date(q.servedAt) : undefined
-          })));
-          setStaff(parsed.staff || []);
-          setNextNumber(parsed.nextNumber || 1);
+          if (parsed.queue) {
+            setQueue(parsed.queue.map((q: any) => ({ 
+              ...q, 
+              joinedAt: new Date(q.joinedAt),
+              calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
+              servedAt: q.servedAt ? new Date(q.servedAt) : undefined
+            })));
+          }
+          if (parsed.staff) setStaff(parsed.staff);
+          if (parsed.nextNumber) setNextNumber(parsed.nextNumber);
         } catch (e) {
           console.error("Error loading queue state", e);
         }
       }
+      setIsLoaded(true);
+      initialSyncDone.current = true;
     };
 
     syncState();
@@ -86,10 +94,12 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  // Update LocalStorage whenever state changes
+  // Update LocalStorage whenever state changes, but only AFTER initial load
   useEffect(() => {
-    localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
-  }, [queue, staff, nextNumber]);
+    if (isLoaded) {
+      localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
+    }
+  }, [queue, staff, nextNumber, isLoaded]);
 
   // Calculate Average Service Time
   const avgServiceTime = React.useMemo(() => {
