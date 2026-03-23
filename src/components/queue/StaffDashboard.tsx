@@ -22,7 +22,9 @@ import {
   MessageSquareText,
   CheckCircle,
   Clock,
-  Navigation
+  Navigation,
+  Coffee,
+  RotateCcw
 } from "lucide-react";
 import {
   Table,
@@ -38,6 +40,7 @@ import { Input } from "@/components/ui/input";
 export const StaffDashboard: React.FC = () => {
   const { 
     queue, 
+    staff,
     callNext, 
     skipCurrent, 
     recallCurrent, 
@@ -52,9 +55,11 @@ export const StaffDashboard: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mounted, setMounted] = useState(false);
 
+  // Sync internal state with Context when Context changes
+  const me = staff.find(s => s.id === staffId);
+
   useEffect(() => {
     setMounted(true);
-    // Use sessionStorage for testing multiple desks in same browser
     const savedId = sessionStorage.getItem('session-staff-id');
     const savedName = sessionStorage.getItem('session-staff-name');
     const savedCounter = sessionStorage.getItem('session-staff-counter');
@@ -96,9 +101,19 @@ export const StaffDashboard: React.FC = () => {
     }
   };
 
+  const toggleBreak = () => {
+    if (!me) return;
+    const newStatus = me.status === 'break' ? 'online' : 'break';
+    updateStaffStatus({
+      ...me,
+      status: newStatus
+    });
+  };
+
   if (!mounted) return null;
 
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
+  const isOnBreak = me?.status === 'break';
 
   if (!isLoggedIn) {
     return (
@@ -139,19 +154,43 @@ export const StaffDashboard: React.FC = () => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6">
       <div className="lg:col-span-2 space-y-6">
-        <Card className="border-none shadow-lg bg-gradient-to-br from-primary to-primary/80 text-white overflow-hidden">
+        <Card className={cn(
+          "border-none shadow-lg text-white transition-all duration-500",
+          isOnBreak ? "bg-slate-700" : "bg-gradient-to-br from-primary to-primary/80"
+        )}>
           <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-3xl font-headline">Counter {counter}</CardTitle>
-              <CardDescription className="text-primary-foreground/80">Officer {staffName}</CardDescription>
+            <div className="flex items-center gap-4">
+              <div>
+                <CardTitle className="text-3xl font-headline">Counter {counter}</CardTitle>
+                <CardDescription className="text-white/80">Officer {staffName}</CardDescription>
+              </div>
+              {isOnBreak && (
+                <Badge variant="outline" className="bg-white/10 border-white text-white animate-pulse">
+                  <Coffee size={12} className="mr-1.5" /> ON BREAK
+                </Badge>
+              )}
             </div>
-            <Button variant="ghost" size="icon" onClick={handleLogout} className="text-white hover:bg-white/10">
-              <LogOut size={20} />
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={toggleBreak} 
+                disabled={!!myCurrentClient}
+                className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-xl"
+              >
+                {isOnBreak ? <><RotateCcw size={16} className="mr-2" /> Resume</> : <><Coffee size={16} className="mr-2" /> Take Break</>}
+              </Button>
+              <Button variant="ghost" size="icon" onClick={handleLogout} className="text-white hover:bg-white/10 rounded-xl">
+                <LogOut size={20} />
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col md:flex-row items-center gap-8 py-4">
-              <div className="bg-white/20 backdrop-blur-md rounded-2xl p-8 text-center min-w-[200px] border border-white/30 relative">
+              <div className={cn(
+                "rounded-2xl p-8 text-center min-w-[200px] border relative transition-all",
+                isOnBreak ? "bg-slate-800/50 border-white/10 opacity-50" : "bg-white/20 backdrop-blur-md border-white/30"
+              )}>
                 {myCurrentClient?.acknowledged && (
                   <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
                     <Badge className="bg-green-500 border-white border flex gap-1 items-center">
@@ -164,7 +203,7 @@ export const StaffDashboard: React.FC = () => {
                   {myCurrentClient ? `#${myCurrentClient.number.toString().padStart(3, '0')}` : '---'}
                 </h2>
                 <div className="mt-2 flex flex-col items-center gap-1">
-                  <p className="font-medium opacity-90">{myCurrentClient ? myCurrentClient.name : 'Waiting for call...'}</p>
+                  <p className="font-medium opacity-90">{myCurrentClient ? myCurrentClient.name : isOnBreak ? 'Desk is on break' : 'Waiting for call...'}</p>
                 </div>
               </div>
 
@@ -180,18 +219,23 @@ export const StaffDashboard: React.FC = () => {
                 ) : (
                   <Button 
                     size="lg" 
+                    disabled={isOnBreak}
                     onClick={() => callNext(staffName, counter)}
-                    className="bg-white text-primary hover:bg-white/90 h-20 text-xl font-bold rounded-xl shadow-xl transition-all active:scale-95"
+                    className={cn(
+                      "h-20 text-xl font-bold rounded-xl shadow-xl transition-all active:scale-95",
+                      isOnBreak ? "bg-slate-600 text-slate-400 cursor-not-allowed" : "bg-white text-primary hover:bg-white/90"
+                    )}
                   >
-                    <Play className="mr-2 fill-current" /> Call Next
+                    {isOnBreak ? <Coffee className="mr-2" /> : <Play className="mr-2 fill-current" />}
+                    {isOnBreak ? "Desk on Break" : "Call Next"}
                   </Button>
                 )}
                 
                 <div className="grid grid-cols-2 gap-3">
-                  <Button variant="outline" disabled={!myCurrentClient} onClick={() => myCurrentClient && skipCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
+                  <Button variant="outline" disabled={!myCurrentClient || isOnBreak} onClick={() => myCurrentClient && skipCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
                     <SkipForward size={16} className="mr-2" /> Skip
                   </Button>
-                  <Button variant="outline" disabled={!myCurrentClient} onClick={() => myCurrentClient && recallCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
+                  <Button variant="outline" disabled={!myCurrentClient || isOnBreak} onClick={() => myCurrentClient && recallCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
                     <RefreshCcw size={16} className="mr-2" /> Recall
                   </Button>
                 </div>

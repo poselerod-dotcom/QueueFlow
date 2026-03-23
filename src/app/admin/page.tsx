@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -19,12 +20,14 @@ import {
   MonitorCheck,
   History,
   Zap,
-  UserCheck
+  UserCheck,
+  Coffee
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 export default function AdminPage() {
   const { queue, staff } = useQueue();
@@ -77,7 +80,10 @@ export default function AdminPage() {
     );
   }
 
-  const activeStaff = staff.filter(s => s.status === 'online');
+  const activeStaff = staff.filter(s => s.status !== 'offline');
+  const onlineStaffCount = staff.filter(s => s.status === 'online').length;
+  const breakStaffCount = staff.filter(s => s.status === 'break').length;
+  
   const items = [...queue].reverse();
   const priorityWaiting = queue.filter(q => q.serviceType === 'Priority' && q.status === 'waiting').length;
 
@@ -143,9 +149,13 @@ export default function AdminPage() {
                 <div className="bg-green-50 p-2.5 rounded-xl text-green-600">
                   <MonitorCheck size={20} />
                 </div>
+                <div className="flex gap-1">
+                  <Badge variant="outline" className="text-green-600 border-green-200">{onlineStaffCount} On Duty</Badge>
+                  {breakStaffCount > 0 && <Badge variant="outline" className="text-slate-500 border-slate-200">{breakStaffCount} Break</Badge>}
+                </div>
               </div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Counters</p>
-              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">{activeStaff.length}</h3>
+              <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">{onlineStaffCount}</h3>
             </CardContent>
           </Card>
 
@@ -257,18 +267,34 @@ export default function AdminPage() {
                 ) : (
                   activeStaff.map(s => {
                     const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name);
+                    const isOnBreak = s.status === 'break';
                     return (
-                      <Link key={s.id} href={`/profile/${s.name}`} className={`flex items-center justify-between p-3 rounded-xl border transition-all group ${isServing ? 'bg-primary/5 border-primary/30' : 'bg-slate-800 border-slate-700 hover:border-primary'}`}>
+                      <Link key={s.id} href={`/profile/${s.name}`} className={cn(
+                        "flex items-center justify-between p-3 rounded-xl border transition-all group",
+                        isOnBreak ? "bg-slate-800/50 border-slate-700 opacity-70" :
+                        isServing ? "bg-primary/5 border-primary/30" : 
+                        "bg-slate-800 border-slate-700 hover:border-primary"
+                      )}>
                         <div className="flex items-center gap-3">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isServing ? 'bg-primary text-white' : 'bg-primary/20 text-primary group-hover:bg-primary group-hover:text-white'}`}>
-                            {isServing ? <Activity size={14} /> : <MonitorCheck size={14} />}
+                          <div className={cn(
+                            "w-8 h-8 rounded-full flex items-center justify-center transition-colors",
+                            isOnBreak ? "bg-slate-700 text-slate-400" :
+                            isServing ? "bg-primary text-white" : 
+                            "bg-primary/20 text-primary group-hover:bg-primary group-hover:text-white"
+                          )}>
+                            {isOnBreak ? <Coffee size={14} /> : isServing ? <Activity size={14} /> : <MonitorCheck size={14} />}
                           </div>
                           <div>
                             <p className="text-sm font-bold">{s.name}</p>
                             <p className="text-[10px] text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
                               Desk {s.counter} 
-                              <span className={`w-1.5 h-1.5 rounded-full ${isServing ? 'bg-orange-400 animate-pulse' : 'bg-green-400'}`} />
-                              <span className="text-[8px] opacity-70">{isServing ? 'BUSY' : 'AVAILABLE'}</span>
+                              <span className={cn(
+                                "w-1.5 h-1.5 rounded-full",
+                                isOnBreak ? "bg-slate-500" : isServing ? "bg-orange-400 animate-pulse" : "bg-green-400"
+                              )} />
+                              <span className="text-[8px] opacity-70">
+                                {isOnBreak ? 'ON BREAK' : isServing ? 'BUSY' : 'AVAILABLE'}
+                              </span>
                             </p>
                           </div>
                         </div>

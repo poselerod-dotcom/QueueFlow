@@ -26,7 +26,7 @@ export type StaffMember = {
   id: string;
   name: string;
   counter: string;
-  status: 'online' | 'offline';
+  status: 'online' | 'offline' | 'break';
 };
 
 type QueueContextType = {
@@ -56,7 +56,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [nextNumber, setNextNumber] = useState(1);
   const [isLoaded, setIsLoaded] = useState(false);
   
-  // Load state from LocalStorage on mount
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -80,7 +79,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsLoaded(true);
   }, []);
 
-  // Save state to LocalStorage (only after initial load is complete)
   useEffect(() => {
     if (isLoaded) {
       const stateToSave = JSON.stringify({ queue, staff, nextNumber });
@@ -88,7 +86,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [queue, staff, nextNumber, isLoaded]);
 
-  // Listen for storage changes from other tabs
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && e.newValue) {
@@ -192,8 +189,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    const isOccupied = staff.some(s => s.status === 'online' && s.counter === newStaff.counter && s.id !== newStaff.id);
-    if (isOccupied && newStaff.status === 'online') {
+    const isOccupied = staff.some(s => s.status !== 'offline' && s.counter === newStaff.counter && s.id !== newStaff.id);
+    if (isOccupied && newStaff.status !== 'offline') {
       toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already serving at this desk." });
       return false;
     }

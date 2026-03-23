@@ -5,7 +5,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2 } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2, Coffee } from "lucide-react";
 import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
@@ -27,7 +27,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
     setMounted(true);
   }, []);
 
-  // Voice Announcement Function
   const speakAnnouncement = useCallback((ticket: number, counter: string) => {
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       const msg = new SpeechSynthesisUtterance();
@@ -42,17 +41,14 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
     if (customer?.status === 'calling' && !hasNotifiedCall) {
       setHasNotifiedCall(true);
       
-      // Visual Notification
       toast({
         title: "🔔 IT'S YOUR TURN!",
         description: `Please proceed to Counter ${customer.assignedCounter}. Officer ${customer.assignedStaff} is waiting.`,
         duration: 10000,
       });
 
-      // Audio Notification
       speakAnnouncement(customer.number, customer.assignedCounter || "?");
 
-      // Haptic Notification
       if ('vibrate' in navigator) navigator.vibrate([200, 100, 200, 100, 200]);
     }
 
@@ -72,7 +68,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   const isSkipped = customer.status === 'skipped';
   const isAcknowledged = customer.acknowledged;
   
-  // Smart Estimation: Use calculated avgServiceTime
   const estTime = position > 0 ? position * avgServiceTime : 0;
 
   return (
@@ -190,10 +185,11 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                 
                 <div className="grid grid-cols-3 gap-2">
                   {desks.map((deskId) => {
-                    const isStaffOnline = staff.some(s => s.counter === deskId && s.status === 'online');
+                    const officer = staff.find(s => s.counter === deskId && s.status !== 'offline');
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
-                    const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
+                    const isStaffOnline = !!officer && officer.status === 'online';
+                    const isStaffOnBreak = !!officer && officer.status === 'break';
                     const isBusy = !!activeClient;
                     const isAssignedToMe = customer.assignedCounter === deskId && isCalling;
                     
@@ -204,11 +200,13 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                           "flex flex-col items-center justify-center p-3 rounded-xl border transition-all",
                           isAssignedToMe 
                             ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
-                            : !isStaffOnline
+                            : !officer
                               ? "bg-slate-50 border-slate-100 opacity-40"
-                              : isBusy 
-                                ? "bg-orange-50 border-orange-100" 
-                                : "bg-white border-slate-100 shadow-sm"
+                              : isStaffOnBreak
+                                ? "bg-slate-200 border-slate-300"
+                                : isBusy 
+                                  ? "bg-orange-50 border-orange-100" 
+                                  : "bg-white border-slate-100 shadow-sm"
                         )}
                       >
                         <span className={cn("text-[8px] font-black uppercase opacity-70", isAssignedToMe ? "text-white" : "text-slate-500")}>Desk</span>
@@ -217,10 +215,10 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                           <div className="flex items-center gap-1">
                             <div className={cn(
                               "w-1.5 h-1.5 rounded-full",
-                              !isStaffOnline ? "bg-slate-300" : isBusy ? "bg-orange-500" : "bg-green-500"
+                              !officer ? "bg-slate-300" : isStaffOnBreak ? "bg-slate-500" : isBusy ? "bg-orange-500" : "bg-green-500"
                             )} />
-                            <span className={cn("text-[7px] font-black uppercase", isAssignedToMe ? "text-white" : !isStaffOnline ? "text-slate-400" : isBusy ? "text-orange-600" : "text-green-600")}>
-                              {!isStaffOnline ? 'OFF' : isBusy ? 'BUSY' : 'FREE'}
+                            <span className={cn("text-[7px] font-black uppercase", isAssignedToMe ? "text-white" : !officer ? "text-slate-400" : isStaffOnBreak ? "text-slate-600" : isBusy ? "text-orange-600" : "text-green-600")}>
+                              {!officer ? 'OFF' : isStaffOnBreak ? 'BREAK' : isBusy ? 'BUSY' : 'FREE'}
                             </span>
                           </div>
                         </div>

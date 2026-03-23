@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, Users, Info } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, Users, Info, Coffee } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,6 @@ export default function JoinPage() {
   const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
-  // Standardized desk IDs
   const desks = ['1', '2', '3'];
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -116,10 +115,12 @@ export default function JoinPage() {
                 
                 <div className="grid grid-cols-1 gap-2">
                   {desks.map((deskId) => {
-                    const isStaffOnline = staff.some(s => s.counter === deskId && s.status === 'online');
+                    const officer = staff.find(s => s.counter === deskId && s.status !== 'offline');
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
+                    const isStaffOnline = !!officer && officer.status === 'online';
+                    const isStaffOnBreak = !!officer && officer.status === 'break';
                     const isBusy = !!activeClient;
                     const isSelected = preferredCounter === deskId;
 
@@ -127,16 +128,18 @@ export default function JoinPage() {
                       <button
                         key={deskId}
                         type="button"
-                        onClick={() => setPreferredCounter(preferredCounter === deskId ? '' : deskId)}
+                        onClick={() => !isStaffOnBreak && setPreferredCounter(preferredCounter === deskId ? '' : deskId)}
                         className={cn(
                           "flex items-center justify-between p-4 rounded-xl border-2 transition-all group relative overflow-hidden",
                           isSelected 
                             ? "border-primary bg-primary text-white shadow-xl ring-2 ring-primary/20" 
-                            : !isStaffOnline
-                              ? "border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
-                              : "border-slate-100 bg-white hover:border-primary/30"
+                            : isStaffOnBreak
+                              ? "border-slate-200 bg-slate-100 cursor-not-allowed"
+                              : !officer
+                                ? "border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
+                                : "border-slate-100 bg-white hover:border-primary/30"
                         )}
-                        disabled={!isStaffOnline}
+                        disabled={!officer || isStaffOnBreak}
                       >
                         <div className="flex items-center gap-4">
                           <div className={cn(
@@ -149,24 +152,28 @@ export default function JoinPage() {
                           
                           <div className="text-left">
                             <p className={cn("font-bold text-sm", isSelected ? "text-white" : "text-slate-900")}>
-                              {!isStaffOnline ? 'Desk Offline' : `Counter ${deskId}`}
+                              {!officer ? 'Desk Offline' : isStaffOnBreak ? `Counter ${deskId} (Break)` : `Counter ${deskId}`}
                             </p>
                             <div className="flex items-center gap-2 mt-1">
                               <Badge variant="outline" className={cn(
                                 "text-[9px] px-2 py-0 border-none font-black",
-                                !isStaffOnline ? "bg-slate-200 text-slate-500" : isBusy ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"
+                                !officer ? "bg-slate-200 text-slate-500" : isStaffOnBreak ? "bg-slate-300 text-slate-600" : isBusy ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"
                               )}>
-                                {!isStaffOnline ? 'OFFLINE' : isBusy ? 'ON TRANSACTION' : 'FREE / AVAILABLE'}
+                                {!officer ? 'OFFLINE' : isStaffOnBreak ? 'ON BREAK' : isBusy ? 'ON TRANSACTION' : 'FREE / AVAILABLE'}
                               </Badge>
                             </div>
                           </div>
                         </div>
 
                         <div className="flex flex-col items-end gap-1">
-                          <div className={cn("flex items-center gap-1.5 px-2 py-1 rounded-lg", isSelected ? "bg-white/20" : "bg-slate-100")}>
-                            <Users size={12} className={isSelected ? "text-white" : "text-primary"} />
-                            <span className={cn("text-xs font-black", isSelected ? "text-white" : "text-slate-700")}>{waitingCount} in line</span>
-                          </div>
+                          {isStaffOnBreak ? (
+                            <Coffee size={18} className="text-slate-400" />
+                          ) : (
+                            <div className={cn("flex items-center gap-1.5 px-2 py-1 rounded-lg", isSelected ? "bg-white/20" : "bg-slate-100")}>
+                              <Users size={12} className={isSelected ? "text-white" : "text-primary"} />
+                              <span className={cn("text-xs font-black", isSelected ? "text-white" : "text-slate-700")}>{waitingCount} in line</span>
+                            </div>
+                          )}
                         </div>
                       </button>
                     );
