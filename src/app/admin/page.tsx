@@ -78,14 +78,13 @@ export default function AdminPage() {
       Priority: queue.filter(q => q.serviceType === 'Priority').length,
     };
     return [
-      { name: 'General', value: counts.General, color: 'hsl(var(--primary))' },
-      { name: 'Corporate', value: counts.Corporate, color: 'hsl(var(--chart-3))' },
-      { name: 'Priority', value: counts.Priority, color: 'hsl(var(--accent))' },
+      { name: 'General', value: counts.General, fill: 'hsl(var(--primary))' },
+      { name: 'Corporate', value: counts.Corporate, fill: 'hsl(var(--chart-3))' },
+      { name: 'Priority', value: counts.Priority, fill: 'hsl(var(--accent))' },
     ];
   }, [queue]);
 
   const volumeTrendData = useMemo(() => {
-    // Group by hour for the last 8 hours
     const now = new Date();
     const hourlyData = [];
     for (let i = 7; i >= 0; i--) {
@@ -108,6 +107,7 @@ export default function AdminPage() {
     General: { label: "General", color: "hsl(var(--primary))" },
     Corporate: { label: "Corporate", color: "hsl(var(--chart-3))" },
     Priority: { label: "Priority", color: "hsl(var(--accent))" },
+    value: { label: "Tickets" }
   };
 
   if (!mounted) return null;
@@ -303,30 +303,32 @@ export default function AdminPage() {
             </CardHeader>
             <CardContent className="pt-6 flex flex-col md:flex-row items-center gap-8">
               <div className="h-[250px] w-full md:w-1/2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={serviceTypeData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={5}
-                      dataKey="value"
-                    >
-                      {serviceTypeData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<ChartTooltipContent hideLabel />} />
-                  </PieChart>
-                </ResponsiveContainer>
+                <ChartContainer config={chartConfig} className="h-full w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={serviceTypeData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="value"
+                      >
+                        {serviceTypeData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.fill} />
+                        ))}
+                      </Pie>
+                      <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
               </div>
               <div className="w-full md:w-1/2 space-y-4">
                 {serviceTypeData.map((item, i) => (
                   <div key={i} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.fill }} />
                       <span className="text-sm font-bold text-slate-700">{item.name}</span>
                     </div>
                     <div className="text-right">
@@ -412,8 +414,12 @@ export default function AdminPage() {
 
                         <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-50">
                            <div className="flex items-center gap-2">
-                             <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400">
-                               {item.assignedStaff ? item.assignedStaff[0] : '?'}
+                             <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400 overflow-hidden">
+                               <img 
+                                 src={staff.find(s => s.name === item.assignedStaff)?.photoUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${item.assignedStaff || '?'}`} 
+                                 alt={item.assignedStaff || '?'} 
+                                 className="w-full h-full object-cover"
+                               />
                              </div>
                              <p className="text-xs font-bold text-slate-500">
                                Served by: <span className="text-slate-900">{item.assignedStaff || 'Unassigned'}</span>
@@ -508,7 +514,7 @@ export default function AdminPage() {
                   <div>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Peak Traffic</p>
                     <p className="text-lg font-bold text-slate-900">
-                      {volumeTrendData.reduce((prev, curr) => (curr.count > prev.count ? curr : prev), volumeTrendData[0]).hour}
+                      {volumeTrendData.reduce((prev, curr) => (curr.count > prev.count ? curr : prev), volumeTrendData[0] || {hour: '---', count: 0}).hour}
                     </p>
                   </div>
                 </div>

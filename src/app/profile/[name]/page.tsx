@@ -19,9 +19,12 @@ import {
   ShieldCheck,
   Timer,
   ExternalLink,
-  MessageSquare
+  MessageSquare,
+  Edit,
+  Camera,
+  Save,
+  X
 } from "lucide-react";
-import { useRouter as useNextRouter } from 'next/navigation';
 import { 
   BarChart, 
   Bar, 
@@ -33,31 +36,48 @@ import {
 } from 'recharts';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { doc, updateDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 
 export default function ProfilePage() {
   const params = useParams();
   const router = useRouter();
-  const name = decodeURIComponent(params.name as string);
-  const { queue, staff, avgServiceTime } = useQueue();
+  const db = useFirestore();
+  const nameFromParams = decodeURIComponent(params.name as string);
+  const { queue, staff, avgServiceTime, userRole } = useQueue();
   const [mounted, setMounted] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  
+  // Find current session staff - tied to sessionStorage or context
+  const savedId = typeof window !== 'undefined' ? sessionStorage.getItem('session-staff-id') : null;
+  const currentStaff = staff.find(s => s.id === savedId);
+  const isMyProfile = currentStaff && currentStaff.name.toLowerCase() === nameFromParams.toLowerCase();
+
+  const [editName, setEditName] = useState('');
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (currentStaff) {
+      setEditName(currentStaff.name);
+      setEditPhotoUrl(currentStaff.photoUrl || '');
+    }
+  }, [currentStaff]);
 
-  const isStaff = name !== 'Admin';
+  const name = isEditing ? editName : nameFromParams;
+  const isStaff = nameFromParams !== 'Admin';
   
   const myHistory = useMemo(() => {
     if (!isStaff) {
-      // For Admin profile view, show the entire branch history
       return queue.filter(q => q.status === 'served' || q.status === 'calling').reverse();
     }
-    // For Staff profile view, show only transactions assigned to them (case-insensitive)
     return queue.filter(q => 
-      q.assignedStaff?.toLowerCase() === name.toLowerCase() && 
+      q.assignedStaff?.toLowerCase() === nameFromParams.toLowerCase() && 
       (q.status === 'served' || q.status === 'calling')
     ).reverse();
-  }, [queue, name, isStaff]);
+  }, [queue, nameFromParams, isStaff]);
 
   const stats = useMemo(() => {
     if (!isStaff) {
@@ -71,7 +91,7 @@ export default function ProfilePage() {
     }
 
     const myServed = queue.filter(q => 
-      q.assignedStaff?.toLowerCase() === name.toLowerCase() && 
+      q.assignedStaff?.toLowerCase() === nameFromParams.toLowerCase() && 
       q.status === 'served'
     );
     
@@ -92,7 +112,7 @@ export default function ProfilePage() {
       role: 'Service Officer',
       lastActive: new Date().toLocaleDateString()
     };
-  }, [queue, name, isStaff, avgServiceTime]);
+  }, [queue, nameFromParams, isStaff, avgServiceTime]);
 
   const activityData = [
     { name: 'Mon', served: Math.round(stats.totalServed * 0.4) },
@@ -115,6 +135,25 @@ export default function ProfilePage() {
     return `${mins}m ${secs}s`;
   };
 
+  const handleSaveProfile = async () => {
+    if (!currentStaff) return;
+    try {
+      const docRef = doc(db, 'staffMembers', currentStaff.id);
+      await updateDoc(docRef, {
+        name: editName,
+        photoUrl: editPhotoUrl
+      });
+      sessionStorage.setItem('session-staff-name', editName);
+      setIsEditing(false);
+      // If name changed, we need to redirect to the new name path
+      if (editName.toLowerCase() !== nameFromParams.toLowerCase()) {
+        router.replace(`/profile/${encodeURIComponent(editName)}`);
+      }
+    } catch (error) {
+      console.error("Error saving profile:", error);
+    }
+  };
+
   if (!mounted) return null;
 
   return (
@@ -122,22 +161,74 @@ export default function ProfilePage() {
       <div className="max-w-6xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
           <Button variant="ghost" onClick={() => router.back()} className="rounded-xl font-bold">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
           </Button>
-          {!isStaff && <Badge className="bg-primary px-4 py-1 text-xs">ROOT AUTHORITY</Badge>}
+          {!isStaff && <Badge className="bg-primary px-4 py-1 text-xs text-white">ROOT AUTHORITY</Badge>}
+          {isMyProfile && !isEditing && (
+            <Button onClick={() => setIsEditing(true)} size="sm" className="rounded-xl font-bold">
+              <Edit size={16} className="mr-2" /> Edit Profile
+            </Button>
+          )}
         </div>
 
         <div className="grid lg:grid-cols-4 gap-8">
           <Card className="border-none shadow-xl overflow-hidden bg-white h-fit col-span-1">
             <div className={`h-24 ${isStaff ? 'bg-primary' : 'bg-slate-900'}`} />
             <CardContent className="pt-0 -mt-12 text-center pb-8">
-              <div className="inline-flex p-1 bg-white rounded-full mb-4 shadow-lg">
-                <div className={`w-24 h-24 rounded-full flex items-center justify-center ${isStaff ? 'bg-blue-50 text-primary' : 'bg-slate-800 text-white'}`}>
-                  {isStaff ? <User size={48} /> : <ShieldCheck size={48} />}
+              <div className="inline-flex p-1 bg-white rounded-full mb-4 shadow-lg relative group">
+                <div className={`w-24 h-24 rounded-full flex items-center justify-center overflow-hidden ${isStaff ? 'bg-blue-50 text-primary' : 'bg-slate-800 text-white'}`}>
+                  {isEditing ? (
+                    <div className="relative w-full h-full flex items-center justify-center bg-slate-100">
+                      {editPhotoUrl ? (
+                        <img src={editPhotoUrl} className="w-full h-full object-cover" alt="Preview" />
+                      ) : (
+                        <Camera size={32} className="text-slate-400" />
+                      )}
+                    </div>
+                  ) : (
+                    currentStaff?.photoUrl ? (
+                      <img src={currentStaff.photoUrl} className="w-full h-full object-cover" alt={name} />
+                    ) : (
+                      isStaff ? <User size={48} /> : <ShieldCheck size={48} />
+                    )
+                  )}
                 </div>
               </div>
-              <h1 className="text-2xl font-headline font-black text-slate-900">{name}</h1>
-              <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mt-1">{stats.role}</p>
+
+              {isEditing ? (
+                <div className="space-y-4 text-left">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold uppercase text-slate-400">Display Name</Label>
+                    <Input 
+                      value={editName} 
+                      onChange={(e) => setEditName(e.target.value)} 
+                      className="h-10 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold uppercase text-slate-400">Photo URL</Label>
+                    <Input 
+                      value={editPhotoUrl} 
+                      onChange={(e) => setEditPhotoUrl(e.target.value)} 
+                      placeholder="https://..."
+                      className="h-10 text-sm"
+                    />
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <Button onClick={handleSaveProfile} className="flex-1 rounded-xl h-10 font-bold bg-green-600 hover:bg-green-700">
+                      <Save size={16} className="mr-2" /> Save
+                    </Button>
+                    <Button variant="ghost" onClick={() => setIsEditing(false)} className="flex-1 rounded-xl h-10">
+                      <X size={16} /> Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h1 className="text-2xl font-headline font-black text-slate-900">{name}</h1>
+                  <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mt-1">{stats.role}</p>
+                </>
+              )}
               
               <div className="mt-8 space-y-3">
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
@@ -227,9 +318,9 @@ export default function ProfilePage() {
                             </TableCell>
                             <TableCell>
                               {item.serviceType === 'Priority' ? (
-                                <Badge className="bg-orange-500 text-[10px] h-5">Priority</Badge>
+                                <Badge className="bg-orange-500 text-[10px] h-5 text-white">Priority</Badge>
                               ) : item.serviceType === 'Corporate' ? (
-                                <Badge className="bg-blue-600 text-[10px] h-5">Corporate</Badge>
+                                <Badge className="bg-blue-600 text-[10px] h-5 text-white">Corporate</Badge>
                               ) : (
                                 <Badge variant="outline" className="text-[10px] h-5">General</Badge>
                               )}
