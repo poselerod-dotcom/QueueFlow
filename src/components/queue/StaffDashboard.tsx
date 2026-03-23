@@ -141,12 +141,13 @@ export const StaffDashboard: React.FC = () => {
 
   if (!mounted) return null;
 
+  // SOURCE OF TRUTH: We trust the session storage role over the filtered Firestore list
+  // to prevent the login form from "popping up" while the database synchronizes.
+  const hasActiveSession = userRole === 'staff' && !!staffId;
+
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
   
-  // A staff member is logged in if we have a role and we've found their record in the staff list
-  const isLoggedIn = userRole === 'staff' && !!me;
-
   const getElapsedSeconds = (calledAt?: Date) => {
     if (!calledAt) return 0;
     return Math.floor((now.getTime() - calledAt.getTime()) / 1000);
@@ -162,18 +163,18 @@ export const StaffDashboard: React.FC = () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // If we're loading but we THINK we have a session, show a non-intrusive indicator
-  if (isInitialLoading && !!staffId && userRole === 'staff') {
+  // 1. Initial Loading State (Silent Restoration)
+  if (isInitialLoading && hasActiveSession) {
     return (
       <div className="p-8 flex flex-col items-center justify-center min-h-[50vh] text-slate-500 gap-4">
         <Loader2 className="w-8 h-8 animate-spin text-primary opacity-50" />
-        <p className="text-xs font-bold animate-pulse opacity-50">Restoring Session...</p>
+        <p className="text-xs font-bold animate-pulse opacity-50">Restoring Desk Session...</p>
       </div>
     );
   }
 
-  // If we aren't loading and we don't have a staff record, show login
-  if (!isLoggedIn && !isInitialLoading) {
+  // 2. Login Screen (Only if no session exists)
+  if (!hasActiveSession && !isInitialLoading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[70vh]">
         <Card className="w-full max-w-md border-none shadow-2xl">
@@ -202,9 +203,17 @@ export const StaffDashboard: React.FC = () => {
     );
   }
 
-  // If we are still waiting for a match but aren't logged in, show nothing yet to prevent flickering
-  if (!isLoggedIn) return null;
+  // 3. Waiting for Firestore Document (If session exists but 'me' hasn't synced yet)
+  if (hasActiveSession && !me && !isInitialLoading) {
+    return (
+      <div className="p-8 flex flex-col items-center justify-center min-h-[50vh] text-slate-500 gap-4">
+        <Loader2 className="w-8 h-8 animate-spin text-primary opacity-50" />
+        <p className="text-xs font-bold animate-pulse opacity-50">Connecting to Counter {counter}...</p>
+      </div>
+    );
+  }
 
+  // 4. Main Dashboard UI
   const waitingQueue = queue.filter(q => 
     q.status === 'waiting' && 
     (q.preferredCounter === counter || q.preferredCounter === "" || !q.preferredCounter)
