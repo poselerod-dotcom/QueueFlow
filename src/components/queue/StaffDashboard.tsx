@@ -20,7 +20,9 @@ import {
   LogOut,
   Monitor,
   MessageSquareText,
-  CheckCircle
+  CheckCircle,
+  Clock,
+  Navigation
 } from "lucide-react";
 import {
   Table,
@@ -64,7 +66,6 @@ export const StaffDashboard: React.FC = () => {
 
   if (!mounted) return null;
 
-  // Find the specific client currently being called by THIS staff member
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedStaff === staffName);
 
   if (!isLoggedIn) {
@@ -126,6 +127,13 @@ export const StaffDashboard: React.FC = () => {
                 {myCurrentClient?.serviceType === 'Priority' && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                     <Badge className="bg-orange-500 animate-bounce">URGENT NEED</Badge>
+                  </div>
+                )}
+                {myCurrentClient?.acknowledged && (
+                  <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
+                    <Badge className="bg-green-500 border-white border flex gap-1 items-center">
+                      <Navigation size={10} /> CLIENT EN ROUTE
+                    </Badge>
                   </div>
                 )}
                 <p className="text-xs font-bold uppercase tracking-widest text-white/80 mb-2">Active</p>

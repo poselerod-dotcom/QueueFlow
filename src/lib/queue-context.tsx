@@ -18,6 +18,7 @@ export type QueueItem = {
   servedAt?: Date;
   assignedStaff?: string;
   assignedCounter?: string;
+  acknowledged?: boolean;
 };
 
 export type StaffMember = {
@@ -35,6 +36,7 @@ type QueueContextType = {
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
   markServed: (id: string) => void;
+  acknowledgeCall: (id: string) => void;
   currentCalling: QueueItem | null;
   getQueuePosition: (id: string) => number;
   updateStaffStatus: (staff: StaffMember) => void;
@@ -111,13 +113,13 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     setQueue(prev => prev.map(q => {
-      // Call the new one
       if (q.id === nextWaiting.id) return { 
         ...q, 
         status: 'calling', 
         assignedStaff: staffName, 
         assignedCounter: counter,
-        calledAt: new Date()
+        calledAt: new Date(),
+        acknowledged: false
       };
       return q;
     }));
@@ -126,6 +128,10 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       title: "Calling Next Customer",
       description: `Now calling ${nextWaiting.serviceType} #${nextWaiting.number.toString().padStart(3, '0')} to Counter ${counter}`,
     });
+  };
+
+  const acknowledgeCall = (id: string) => {
+    setQueue(prev => prev.map(q => q.id === id ? { ...q, acknowledged: true } : q));
   };
 
   const skipCurrent = (id: string) => {
@@ -170,6 +176,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       skipCurrent, 
       recallCurrent, 
       markServed, 
+      acknowledgeCall,
       currentCalling,
       getQueuePosition,
       updateStaffStatus
