@@ -22,10 +22,14 @@ import {
   useCollection, 
   useMemoFirebase,
   addDocumentNonBlocking,
-  updateDocumentNonBlocking
+  updateDocumentNonBlocking,
+  useAuth,
+  initiateAnonymousSignIn,
+  useUser
 } from '@/firebase';
 
 export type ServiceType = 'General' | 'Corporate' | 'Priority';
+export type UserRole = 'admin' | 'staff' | 'customer' | 'none';
 
 export type QueueItem = {
   id: string;
@@ -54,6 +58,8 @@ export type StaffMember = {
 type QueueContextType = {
   queue: QueueItem[];
   staff: StaffMember[];
+  userRole: UserRole;
+  setUserRole: (role: UserRole) => void;
   addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => Promise<QueueItem>;
   callNext: (staffName: string, counter: string) => void;
   skipCurrent: (id: string) => void;
@@ -72,6 +78,25 @@ const QueueContext = createContext<QueueContextType | undefined>(undefined);
 
 export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const db = useFirestore();
+  const auth = useAuth();
+  const { user } = useUser();
+  const [userRole, setUserRoleState] = useState<UserRole>('none');
+
+  // Load role from session storage on mount
+  useEffect(() => {
+    const savedRole = sessionStorage.getItem('queue-flow-role') as UserRole;
+    if (savedRole) setUserRoleState(savedRole);
+    
+    // Auto-sign in anonymously for access control basics
+    if (!user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [auth, user]);
+
+  const setUserRole = (role: UserRole) => {
+    setUserRoleState(role);
+    sessionStorage.setItem('queue-flow-role', role);
+  };
 
   // --- Real-time Listeners ---
   const queueQuery = useMemoFirebase(() => {
@@ -121,7 +146,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [queue]);
 
   const addToQueue = async (name: string, serviceType: ServiceType = 'General', situation?: string, preferredCounter?: string) => {
-    // Generate next number locally based on current queue length or latest ticket
     const latestTicket = queue.length > 0 ? Math.max(...queue.map(q => q.number)) : 0;
     const nextNum = latestTicket + 1;
 
@@ -137,10 +161,16 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     const docRef = await addDocumentNonBlocking(collection(db, 'queueItems'), newItem);
+    setUserRole('customer');
     return { ...newItem, id: docRef?.id || "", joinedAt: new Date() } as unknown as QueueItem;
   };
 
   const callNext = (staffName: string, counter: string) => {
+    if (userRole !== 'staff' && userRole !== 'admin') {
+      toast({ variant: 'destructive', title: "Access Denied", description: "Only staff can call the next client." });
+      return;
+    }
+
     const nextWaiting = queue.find(q => 
       q.status === 'waiting' && 
       (q.preferredCounter === counter || q.preferredCounter === "" || !q.preferredCounter)
@@ -164,6 +194,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const skipCurrent = (id: string) => {
+    if (userRole !== 'staff' && userRole !== 'admin') return;
     const docRef = doc(db, 'queueItems', id);
     updateDocumentNonBlocking(docRef, { 
       status: 'skipped', 
@@ -179,6 +210,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const markServed = (id: string) => {
+    if (userRole !== 'staff' && userRole !== 'admin') return;
     const docRef = doc(db, 'queueItems', id);
     updateDocumentNonBlocking(docRef, { 
       status: 'served', 
@@ -210,6 +242,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const logoutStaff = (id: string) => {
     const docRef = doc(db, 'staffMembers', id);
     updateDocumentNonBlocking(docRef, { status: 'offline' });
+    setUserRole('none');
   };
 
   const currentCalling = useMemo(() => queue.find(q => q.status === 'calling') || null, [queue]);
@@ -223,7 +256,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   return (
     <QueueContext.Provider value={{ 
-      queue, staff, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
+      queue, staff, userRole, setUserRole, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
       acknowledgeCall, currentCalling, getQueuePosition, updateStaffStatus, logoutStaff,
       avgServiceTime, trafficLevel
     }}>

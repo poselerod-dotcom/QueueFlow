@@ -44,6 +44,8 @@ export const StaffDashboard: React.FC = () => {
   const { 
     queue, 
     staff,
+    userRole,
+    setUserRole,
     callNext, 
     skipCurrent, 
     recallCurrent, 
@@ -55,7 +57,6 @@ export const StaffDashboard: React.FC = () => {
   const [staffName, setStaffName] = useState('');
   const [counter, setCounter] = useState('');
   const [staffId, setStaffId] = useState<string | null>(null);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(new Date());
 
@@ -72,7 +73,6 @@ export const StaffDashboard: React.FC = () => {
       setStaffId(savedId);
       setStaffName(savedName);
       setCounter(savedCounter);
-      setIsLoggedIn(true);
     }
 
     const interval = setInterval(() => setNow(new Date()), 1000);
@@ -93,7 +93,7 @@ export const StaffDashboard: React.FC = () => {
 
     if (success) {
       setStaffId(newId);
-      setIsLoggedIn(true);
+      setUserRole('staff');
       sessionStorage.setItem('session-staff-id', newId);
       sessionStorage.setItem('session-staff-name', staffName);
       sessionStorage.setItem('session-staff-counter', counter.trim());
@@ -103,8 +103,9 @@ export const StaffDashboard: React.FC = () => {
   const handleLogout = () => {
     if (staffId) {
       logoutStaff(staffId);
-      setIsLoggedIn(false);
+      setUserRole('none');
       sessionStorage.clear();
+      setStaffId(null);
     }
   };
 
@@ -121,6 +122,7 @@ export const StaffDashboard: React.FC = () => {
 
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
+  const isLoggedIn = userRole === 'staff' && !!me;
 
   // Calculate elapsed time for the current call
   const getElapsedSeconds = (calledAt?: Date) => {

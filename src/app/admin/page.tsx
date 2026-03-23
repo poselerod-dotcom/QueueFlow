@@ -32,8 +32,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 export default function AdminPage() {
-  const { queue, staff } = useQueue();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { queue, staff, userRole, setUserRole } = useQueue();
   const [passkey, setPasskey] = useState('');
   const [mounted, setMounted] = useState(false);
 
@@ -43,13 +42,20 @@ export default function AdminPage() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (passkey === 'admin123') setIsAuthenticated(true);
-    else alert('Incorrect Passkey');
+    if (passkey === 'admin123') {
+      setUserRole('admin');
+    } else {
+      alert('Incorrect Passkey');
+    }
+  };
+
+  const handleLogout = () => {
+    setUserRole('none');
   };
 
   if (!mounted) return null;
 
-  if (!isAuthenticated) {
+  if (userRole !== 'admin') {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <Card className="w-full max-w-md border-slate-800 bg-slate-900 text-white shadow-2xl">
@@ -120,7 +126,7 @@ export default function AdminPage() {
             <Button variant="outline" size="sm" asChild className="rounded-xl font-bold">
               <Link href="/profile/Admin">My Profile</Link>
             </Button>
-            <Button variant="ghost" onClick={() => setIsAuthenticated(false)} className="text-destructive font-bold">Logout</Button>
+            <Button variant="ghost" onClick={handleLogout} className="text-destructive font-bold">Logout</Button>
           </div>
         </div>
       </nav>
