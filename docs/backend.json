@@ -1,0 +1,489 @@
+{
+  "entities": {
+    "ServiceLocation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ServiceLocation",
+      "type": "object",
+      "description": "Represents a physical location or branch where queues are managed, such as a bank branch, clinic, or government office.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ServiceLocation entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The official name of the service location."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the service location, its purpose, or services offered."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the service location."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "An email address for general inquiries related to this location.",
+          "format": "email"
+        },
+        "contactPhone": {
+          "type": "string",
+          "description": "A phone number for general inquiries related to this location."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the service location record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the service location record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "address",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Queue": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Queue",
+      "type": "object",
+      "description": "Defines a specific queue or service line within a ServiceLocation, such as 'Teller Service' or 'Patient Check-in'.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Queue entity."
+        },
+        "serviceLocationId": {
+          "type": "string",
+          "description": "Reference to the ServiceLocation where this queue operates. (Relationship: ServiceLocation 1:N Queue)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the queue, e.g., 'Customer Service', 'Consultation'."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the service provided by this queue."
+        },
+        "prefix": {
+          "type": "string",
+          "description": "A short alphanumeric prefix used for generating customer queue numbers, e.g., 'T-' for Teller."
+        },
+        "currentNumber": {
+          "type": "string",
+          "description": "The display queue number of the customer currently being served in this queue."
+        },
+        "lastIssuedNumber": {
+          "type": "number",
+          "description": "The last sequential integer number issued to a customer who joined this queue. Used to generate the next queue number."
+        },
+        "status": {
+          "type": "string",
+          "description": "The operational status of the queue (e.g., 'OPEN', 'CLOSED', 'PAUSED')."
+        },
+        "estimatedWaitingTimePerCustomer": {
+          "type": "number",
+          "description": "The estimated average time, in minutes, it takes to serve one customer in this queue."
+        },
+        "waitingCustomerCount": {
+          "type": "number",
+          "description": "The current number of customers actively waiting in this queue."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the queue record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the queue record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "serviceLocationId",
+        "name",
+        "prefix",
+        "currentNumber",
+        "lastIssuedNumber",
+        "status",
+        "estimatedWaitingTimePerCustomer",
+        "waitingCustomerCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerQueueEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CustomerQueueEntry",
+      "type": "object",
+      "description": "Represents a single customer's entry into a specific queue, including their queue number and status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the CustomerQueueEntry entity."
+        },
+        "queueId": {
+          "type": "string",
+          "description": "Reference to the Queue this entry belongs to. (Relationship: Queue 1:N CustomerQueueEntry)"
+        },
+        "queueNumberDisplay": {
+          "type": "string",
+          "description": "The customer's unique queue number, including any prefix (e.g., 'T-105')."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "The optional name provided by the customer when joining the queue."
+        },
+        "customerEmail": {
+          "type": "string",
+          "description": "The optional email address provided by the customer for notifications.",
+          "format": "email"
+        },
+        "customerPhoneNumber": {
+          "type": "string",
+          "description": "The optional phone number provided by the customer for SMS notifications."
+        },
+        "joinedAt": {
+          "type": "string",
+          "description": "Timestamp when the customer joined the queue.",
+          "format": "date-time"
+        },
+        "calledAt": {
+          "type": "string",
+          "description": "Timestamp when the customer was called by staff (null if not yet called).",
+          "format": "date-time"
+        },
+        "servedAt": {
+          "type": "string",
+          "description": "Timestamp when the customer's service was completed (null if not yet served).",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the customer's queue entry (e.g., 'WAITING', 'CALLED', 'SERVED', 'SKIPPED', 'NO_SHOW')."
+        },
+        "notificationPreference": {
+          "type": "array",
+          "description": "An array of preferred notification channels for the customer (e.g., 'SMS', 'BROWSER', 'EMAIL').",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the customer queue entry record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the customer queue entry record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "queueId",
+        "queueNumberDisplay",
+        "joinedAt",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceCounter": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ServiceCounter",
+      "type": "object",
+      "description": "Represents a physical or virtual counter/station where services are provided within a ServiceLocation.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ServiceCounter entity."
+        },
+        "serviceLocationId": {
+          "type": "string",
+          "description": "Reference to the ServiceLocation where this counter is located. (Relationship: ServiceLocation 1:N ServiceCounter)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name or number of the service counter (e.g., 'Counter 1', 'Window A')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the services typically offered at this counter."
+        },
+        "queueIds": {
+          "type": "array",
+          "description": "References to Queues that this counter is capable of serving. (Relationship: Queue N:N ServiceCounter)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "currentStaffUserId": {
+          "type": "string",
+          "description": "Reference to the StaffUser currently operating this service counter. Null if no staff is assigned. (Relationship: StaffUser 1:1 ServiceCounter)"
+        },
+        "currentlyServingQueueEntryId": {
+          "type": "string",
+          "description": "Reference to the CustomerQueueEntry currently being served at this counter. Null if no customer is being served. (Relationship: CustomerQueueEntry 1:1 ServiceCounter)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current operational status of the service counter (e.g., 'IDLE', 'SERVING', 'CLOSED')."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the service counter record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the service counter record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "serviceLocationId",
+        "name",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffUser": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "StaffUser",
+      "type": "object",
+      "description": "Represents an authenticated staff member or administrator who manages queues and service counters. Assumes external authentication.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the StaffUser entity, typically originating from an external authentication system."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the staff member, used for identification and contact.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the staff member or administrator."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the staff member, determining their permissions (e.g., 'STAFF', 'ADMIN')."
+        },
+        "assignedLocationIds": {
+          "type": "array",
+          "description": "References to ServiceLocations this staff member is authorized to manage or work at. (Relationship: ServiceLocation N:N StaffUser)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "managedQueueIds": {
+          "type": "array",
+          "description": "References to Queues this staff member is authorized to manage within their assigned locations. (Relationship: Queue N:N StaffUser)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the staff user record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the staff user record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "name",
+        "role",
+        "assignedLocationIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/staffUsers/{staffUserId}",
+        "definition": {
+          "entityName": "StaffUser",
+          "schema": {
+            "$ref": "#/backend/entities/StaffUser"
+          },
+          "description": "Top-level collection for staff user profiles. Read by the staff user themselves or global admins. Write by staff user (limited fields) or global admins. The 'id' of the document MUST match 'request.auth.uid'.",
+          "params": [
+            {
+              "name": "staffUserId",
+              "description": "The unique identifier of the staff member (Firebase Auth UID)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admins/{staffUserId}",
+        "definition": {
+          "entityName": "StaffUser",
+          "schema": {
+            "$ref": "#/backend/entities/StaffUser"
+          },
+          "description": "A top-level collection used for database-backed access control (DBAC) to grant global administrator privileges. The existence of a document at this path signifies that 'staffUserId' is a global admin. Used for authorization independence (no get() calls in rules).",
+          "params": [
+            {
+              "name": "staffUserId",
+              "description": "The unique identifier of the staff member (Firebase Auth UID)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/serviceLocations/{serviceLocationId}",
+        "definition": {
+          "entityName": "ServiceLocation",
+          "schema": {
+            "$ref": "#/backend/entities/ServiceLocation"
+          },
+          "description": "Collection for service locations. Publicly readable for general information. Write access restricted to staff assigned to the location or global admins.",
+          "params": [
+            {
+              "name": "serviceLocationId",
+              "description": "The unique identifier for the service location."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/serviceLocations/{serviceLocationId}/locationStaff/{staffUserId}",
+        "definition": {
+          "entityName": "StaffUser",
+          "schema": {
+            "$ref": "#/backend/entities/StaffUser"
+          },
+          "description": "Subcollection for DBAC, indicating staff members who have administrative/management rights for the parent ServiceLocation. Used for authorization independence (no get() calls in rules).",
+          "params": [
+            {
+              "name": "serviceLocationId",
+              "description": "The unique identifier for the service location."
+            },
+            {
+              "name": "staffUserId",
+              "description": "The unique identifier of the staff member (Firebase Auth UID)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/serviceLocations/{serviceLocationId}/queues/{queueId}",
+        "definition": {
+          "entityName": "Queue",
+          "schema": {
+            "$ref": "#/backend/entities/Queue"
+          },
+          "description": "Subcollection for specific queues operating within a ServiceLocation. Publicly readable for status and display. Write access restricted to staff assigned to the specific queue, the parent location, or global admins. Includes denormalized 'serviceLocationId' for authorization independence.",
+          "params": [
+            {
+              "name": "serviceLocationId",
+              "description": "The unique identifier for the service location."
+            },
+            {
+              "name": "queueId",
+              "description": "The unique identifier for the queue."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/serviceLocations/{serviceLocationId}/queues/{queueId}/queueStaff/{staffUserId}",
+        "definition": {
+          "entityName": "StaffUser",
+          "schema": {
+            "$ref": "#/backend/entities/StaffUser"
+          },
+          "description": "Subcollection for DBAC, indicating staff members who have management rights for the parent Queue. Used for authorization independence (no get() calls in rules).",
+          "params": [
+            {
+              "name": "serviceLocationId",
+              "description": "The unique identifier for the service location."
+            },
+            {
+              "name": "queueId",
+              "description": "The unique identifier for the queue."
+            },
+            {
+              "name": "staffUserId",
+              "description": "The unique identifier of the staff member (Firebase Auth UID)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/serviceLocations/{serviceLocationId}/queues/{queueId}/customerQueueEntries/{customerQueueEntryId}",
+        "definition": {
+          "entityName": "CustomerQueueEntry",
+          "schema": {
+            "$ref": "#/backend/entities/CustomerQueueEntry"
+          },
+          "description": "Subcollection for individual customer entries within a Queue. Customers can read their own entry via 'customerAuthUid'. Staff assigned to the queue or location, and global admins, can read/write entries. Includes denormalized 'serviceLocationId' and 'customerAuthUid' for authorization independence and self-service access.",
+          "params": [
+            {
+              "name": "serviceLocationId",
+              "description": "The unique identifier for the service location."
+            },
+            {
+              "name": "queueId",
+              "description": "The unique identifier for the queue."
+            },
+            {
+              "name": "customerQueueEntryId",
+              "description": "The unique identifier for the customer queue entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/serviceLocations/{serviceLocationId}/serviceCounters/{serviceCounterId}",
+        "definition": {
+          "entityName": "ServiceCounter",
+          "schema": {
+            "$ref": "#/backend/entities/ServiceCounter"
+          },
+          "description": "Subcollection for service counters within a ServiceLocation. Read/Write access restricted to staff assigned to the location or global admins. Includes denormalized 'serviceLocationId' for authorization independence.",
+          "params": [
+            {
+              "name": "serviceLocationId",
+              "description": "The unique identifier for the service location."
+            },
+            {
+              "name": "serviceCounterId",
+              "description": "The unique identifier for the service counter."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure for QueueFlow prioritizes security, scalability, and debuggability by adhering to the core design principles and strategy mandates. \n\n**Authorization Independence via Denormalization:**\n*   **`CustomerQueueEntry`:** Each `CustomerQueueEntry` document denormalizes `serviceLocationId` from its parent `Queue` and includes a `customerAuthUid`. This allows security rules for customer entries to directly verify ownership (`resource.data.customerAuthUid == request.auth.uid`) and staff access (`exists(/serviceLocations/$(resource.data.serviceLocationId)/queues/$(resource.data.queueId)/queueStaff/$(request.auth.uid))`) without requiring `get()` calls to parent documents like `Queue` or `ServiceLocation`. This enables atomic operations and simplifies rule debugging.\n*   **Staff Roles:** Instead of relying on `StaffUser`'s `assignedLocationIds` or `managedQueueIds` (which would necessitate `get()` calls in rules), granular staff access is managed through dedicated 'existence' collections:\n    *   `/roles_admins/{staffUserId}`: For global administrators.\n    *   `/serviceLocations/{serviceLocationId}/locationStaff/{staffUserId}`: For staff managing an entire service location.\n    *   `/serviceLocations/{serviceLocationId}/queues/{queueId}/queueStaff/{staffUserId}`: For staff managing a specific queue.\n    Rules can use `exists()` checks on these paths, ensuring authorization checks are atomic and independent.\n\n**Structural Segregation for QAPs (Rules are not Filters):**\n*   **Public Data:** Collections like `/serviceLocations` and `/serviceLocations/{serviceLocationId}/queues` are designed for public readability. This allows customers to `list` all available locations and queues without any filtering logic in the security rules, supporting the \"Rules are not Filters\" principle.\n*   **Customer-Specific Data:** `customerQueueEntries` are subcollections of queues. Customers can only `get` or `list` their *own* entries by querying `where('customerAuthUid', '==', request.auth.uid)`. The security rule then verifies this condition directly on the document's denormalized field.\n*   **Staff-Specific Data:** For staff needing to `list` data across multiple managed queues or locations (e.g., `customerQueueEntries` or `serviceCounters`): \n    1.  The client first retrieves the `queueId`s or `serviceLocationId`s the authenticated staff member is authorized for (by querying the relevant `locationStaff` or `queueStaff` collections, or the staff's own `/staffUsers` document for its `assignedLocationIds`/`managedQueueIds` which are client-side references). \n    2.  The client then performs targeted `list` queries, for instance, `collection('serviceLocations/{locationId}/queues/{queueId}/customerQueueEntries')`. \n    3.  The Firestore security rules for these subcollections confirm that `request.auth.uid` has permission for the specific `{locationId}` and `{queueId}` present in the request path (using the `exists()` checks on the `locationStaff` or `queueStaff` collections). This ensures that while the client queries for specific paths, the server-side rules strictly enforce access based on the path parameters and `exists()` checks, fulfilling QAPs without complex rule-based filtering on large collections. For broader lists, staff clients will combine multiple specific queries.\n\n**Consistent Access Modeling:**\n*   **Path-Based Ownership:** Data related to a specific `ServiceLocation` is nested under `/serviceLocations/{serviceLocationId}` (e.g., `queues`, `serviceCounters`).\n*   **DBAC:** All authorization relies on `request.auth.uid` and database-stored roles/assignments, not custom claims.\n*   **Explicit State Modeling:** Entities like `Queue` and `CustomerQueueEntry` use a `status` field for clear state management."
+  }
+}

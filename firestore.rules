@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * QUEUEFLOW SECURITY RULES
+     *
+     * PHILOSOPHY:
+     * This ruleset implements a multi-tier authorization model for a real-time queue management system. 
+     * It distinguishes between global administrators, location-specific staff, queue-specific staff, 
+     * and customers (including anonymous users).
+     *
+     * DATA STRUCTURE:
+     * - /staffUsers/{uid}: Profiles for employees and admins.
+     * - /roles_admins/{uid}: DBAC collection for global admin privileges.
+     * - /serviceLocations/{locId}: Physical branches containing queues and counters.
+     * - /serviceLocations/{locId}/queues/{qId}: Specific lines (e.g., "Teller Service").
+     * - /serviceLocations/{locId}/queues/{qId}/customerQueueEntries/{entryId}: Individual tickets in a line.
+     *
+     * SECURITY DECISIONS:
+     * 1. Public Information: Service locations and queue metadata (names, current numbers) are publicly readable.
+     * 2. DBAC (Database-Backed Access Control): To maintain "Authorization Independence," rules use exists() 
+     *    checks on specialized membership collections (e.g., locationStaff) instead of checking arrays 
+     *    inside large documents.
+     * 3. Denormalization: Documents like CustomerQueueEntry denormalize the serviceLocationId and 
+     *    customerAuthUid to allow single-document authorization checks without traversing the hierarchy.
+     * 4. Prototyping Flexibility: Schema shapes are not strictly validated, but relational links 
+     *    (like matching a document ID to an internal field) are enforced for data integrity.
+     */
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admins/$(request.auth.uid));
+    }
+
+    function isLocationStaff(locId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/serviceLocations/$(locId)/locationStaff/$(request.auth.uid));
+    }
+
+    function isQueueStaff(locId, qId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/serviceLocations/$(locId)/queues/$(qId)/queueStaff/$(request.auth.uid));
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for staff user profiles.
+     * @path /staffUsers/{staffUserId}
+     * @allow (get) request.auth.uid == staffUserId
+     * @deny (create) if request.auth.uid != staffUserId && !isAdmin()
+     * @principle Ownership for users, administrative control for admins.
+     */
+    match /staffUsers/{staffUserId} {
+      allow get: if isOwner(staffUserId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(staffUserId) || isAdmin();
+      allow update: if (isExistingOwner(staffUserId) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description Global admin registry.
+     * @path /roles_admins/{staffUserId}
+     * @allow (get) isSignedIn()
+     * @deny (write) !isAdmin()
+     * @principle Restricts administrative privilege escalation.
+     */
+    match /roles_admins/{staffUserId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    /**
+     * @description Physical service locations.
+     * @path /serviceLocations/{serviceLocationId}
+     * @allow (get, list) true
+     * @deny (update) !isLocationStaff(serviceLocationId)
+     * @principle Publicly readable metadata with staff-managed writes.
+     */
+    match /serviceLocations/{serviceLocationId} {
+      allow get, list: if true;
+      allow create: if isAdmin();
+      allow update: if resource != null && (isLocationStaff(serviceLocationId) || isAdmin());
+      allow delete: if isAdmin();
+
+      /**
+       * @description Staff members assigned to a specific location.
+       * @path /serviceLocations/{serviceLocationId}/locationStaff/{staffUserId}
+       */
+      match /locationStaff/{staffUserId} {
+        allow get: if isSignedIn();
+        allow list, create, update, delete: if isAdmin() || isLocationStaff(serviceLocationId);
+      }
+
+      /**
+       * @description Queues within a location.
+       * @path /serviceLocations/{serviceLocationId}/queues/{queueId}
+       */
+      match /queues/{queueId} {
+        allow get, list: if true;
+        allow create: if isAdmin() || isLocationStaff(serviceLocationId);
+        allow update: if resource != null && (isAdmin() || isLocationStaff(serviceLocationId) || isQueueStaff(serviceLocationId, queueId));
+        allow delete: if isAdmin() || isLocationStaff(serviceLocationId);
+
+        /**
+         * @description Staff members assigned to a specific queue.
+         */
+        match /queueStaff/{staffUserId} {
+          allow get: if isSignedIn();
+          allow list, create, update, delete: if isAdmin() || isLocationStaff(serviceLocationId);
+        }
+
+        /**
+         * @description Individual customer entries (tickets) in the queue.
+         * @path /serviceLocations/{serviceLocationId}/queues/{queueId}/customerQueueEntries/{entryId}
+         * @allow (create) isSignedIn() && request.resource.data.queueId == queueId
+         * @principle Denormalized ownership and relational integrity.
+         */
+        match /customerQueueEntries/{entryId} {
+          allow get: if isSignedIn() && (
+            resource.data.customerAuthUid == request.auth.uid || 
+            isAdmin() || 
+            isLocationStaff(serviceLocationId) || 
+            isQueueStaff(serviceLocationId, queueId)
+          );
+          // Note: P6 restricts use of 'resource' in list rules. Access is granted to staff/admins.
+          // Customers should query using their UID which the client-side logic ensures.
+          allow list: if isSignedIn() && (isAdmin() || isLocationStaff(serviceLocationId) || isQueueStaff(serviceLocationId, queueId));
+          
+          allow create: if isSignedIn() && (
+            request.resource.data.customerAuthUid == request.auth.uid || 
+            isAdmin() || 
+            isLocationStaff(serviceLocationId) || 
+            isQueueStaff(serviceLocationId, queueId)
+          ) && request.resource.data.queueId == queueId;
+
+          allow update: if resource != null && (
+            resource.data.customerAuthUid == request.auth.uid || 
+            isAdmin() || 
+            isLocationStaff(serviceLocationId) || 
+            isQueueStaff(serviceLocationId, queueId)
+          ) && request.resource.data.customerAuthUid == resource.data.customerAuthUid;
+
+          allow delete: if resource != null && (isAdmin() || isLocationStaff(serviceLocationId) || isQueueStaff(serviceLocationId, queueId));
+        }
+      }
+
+      /**
+       * @description Service counters (physical windows) at a location.
+       * @path /serviceLocations/{serviceLocationId}/serviceCounters/{serviceCounterId}
+       */
+      match /serviceCounters/{serviceCounterId} {
+        allow get, list: if isSignedIn();
+        allow create: if isAdmin() || isLocationStaff(serviceLocationId);
+        allow update: if resource != null && (isAdmin() || isLocationStaff(serviceLocationId));
+        allow delete: if isAdmin() || isLocationStaff(serviceLocationId);
+      }
+    }
+  }
+}
