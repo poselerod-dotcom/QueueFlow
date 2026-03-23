@@ -89,7 +89,6 @@ export default function AdminPage() {
     );
   }
 
-  const activeStaff = staff.filter(s => s.status !== 'offline');
   const onlineStaffCount = staff.filter(s => s.status === 'online').length;
   const breakStaffCount = staff.filter(s => s.status === 'break' || s.status === 'lunch').length;
   
@@ -103,6 +102,8 @@ export default function AdminPage() {
     const secs = Math.floor((diff % 60000) / 1000);
     return `${mins}m ${secs}s`;
   };
+
+  const desks = ['1', '2', '3'];
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -275,52 +276,65 @@ export default function AdminPage() {
             <Card className="border-none shadow-xl bg-slate-900 text-white">
               <CardHeader>
                 <CardTitle className="text-lg font-headline flex items-center gap-2">
-                  <UserCheck size={20} className="text-primary" /> Active Counter Tracker
+                  <MonitorCheck size={20} className="text-primary" /> Counter Status Monitor
                 </CardTitle>
+                <CardDescription className="text-slate-400 text-[10px] uppercase tracking-widest font-bold">Real-time Desk Overview</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                {activeStaff.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic text-center py-4">No staff currently online.</p>
-                ) : (
-                  activeStaff.map(s => {
-                    const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name && q.assignedCounter === s.counter);
-                    const isOnBreak = s.status === 'break';
-                    const isOnLunch = s.status === 'lunch';
-                    return (
-                      <Link key={s.id} href={`/profile/${s.name}`} className={cn(
-                        "flex items-center justify-between p-3 rounded-xl border transition-all group",
-                        isOnBreak || isOnLunch ? "bg-slate-800/50 border-slate-700 opacity-70" :
-                        isServing ? "bg-primary/5 border-primary/30" : 
-                        "bg-slate-800 border-slate-700 hover:border-primary"
-                      )}>
-                        <div className="flex items-center gap-3">
-                          <div className={cn(
-                            "w-8 h-8 rounded-full flex items-center justify-center transition-colors",
-                            isOnBreak || isOnLunch ? "bg-slate-700 text-slate-400" :
-                            isServing ? "bg-primary text-white" : 
-                            "bg-primary/20 text-primary group-hover:bg-primary group-hover:text-white"
-                          )}>
-                            {isOnLunch ? <Utensils size={14} /> : isOnBreak ? <Coffee size={14} /> : isServing ? <Activity size={14} /> : <MonitorCheck size={14} />}
-                          </div>
-                          <div>
-                            <p className="text-sm font-bold">{s.name}</p>
-                            <p className="text-[10px] text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                              Desk {s.counter} 
-                              <span className={cn(
-                                "w-1.5 h-1.5 rounded-full",
-                                isOnBreak || isOnLunch ? "bg-slate-500" : isServing ? "bg-orange-400 animate-pulse" : "bg-green-400"
-                              )} />
-                              <span className="text-[8px] opacity-70 uppercase">
-                                {isOnLunch ? 'LUNCH' : isOnBreak ? 'ON BREAK' : isServing ? 'BUSY' : 'AVAILABLE'}
-                              </span>
-                            </p>
+              <CardContent className="space-y-3">
+                {desks.map(deskId => {
+                  const officer = staff.find(s => s.counter === deskId);
+                  const isServing = officer && queue.some(q => q.status === 'calling' && q.assignedStaff === officer.name && q.assignedCounter === deskId);
+                  const status = !officer ? 'OFFLINE' : officer.status;
+                  
+                  return (
+                    <div key={deskId} className={cn(
+                      "p-4 rounded-xl border transition-all flex items-center justify-between",
+                      !officer ? "bg-slate-800/30 border-slate-700/50 opacity-50" :
+                      status === 'lunch' ? "bg-indigo-500/10 border-indigo-500/30" :
+                      status === 'break' ? "bg-orange-500/10 border-orange-500/30" :
+                      isServing ? "bg-primary/10 border-primary/30" : "bg-green-500/10 border-green-500/30"
+                    )}>
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-10 h-10 rounded-full flex flex-col items-center justify-center border-2",
+                          !officer ? "border-slate-700 text-slate-600" : 
+                          status === 'lunch' ? "border-indigo-400 text-indigo-400" :
+                          status === 'break' ? "border-orange-400 text-orange-400" :
+                          isServing ? "border-primary text-primary" : "border-green-400 text-green-400"
+                        )}>
+                          <span className="text-[7px] font-black uppercase leading-none">Desk</span>
+                          <span className="text-lg font-headline font-black leading-none">{deskId}</span>
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold">{officer ? officer.name : 'Unassigned'}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className={cn(
+                              "w-1.5 h-1.5 rounded-full",
+                              !officer ? "bg-slate-600" : 
+                              status === 'lunch' ? "bg-indigo-400" :
+                              status === 'break' ? "bg-orange-400" :
+                              isServing ? "bg-primary animate-pulse" : "bg-green-400"
+                            )} />
+                            <span className={cn(
+                              "text-[9px] font-black uppercase tracking-tighter",
+                              !officer ? "text-slate-600" : 
+                              status === 'lunch' ? "text-indigo-400" :
+                              status === 'break' ? "text-orange-400" :
+                              isServing ? "text-primary" : "text-green-400"
+                            )}>
+                              {isServing ? 'BUSY' : status.toUpperCase()}
+                            </span>
                           </div>
                         </div>
-                        <ChevronRight size={16} className="text-slate-600 group-hover:text-white" />
-                      </Link>
-                    );
-                  })
-                )}
+                      </div>
+                      {officer && (
+                        <Button variant="ghost" size="icon" asChild className="h-8 w-8 text-slate-500 hover:text-white">
+                          <Link href={`/profile/${officer.name}`}><ChevronRight size={16} /></Link>
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
 
