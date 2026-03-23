@@ -68,8 +68,12 @@ export default function StaffPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-3 px-2 h-10 hover:bg-slate-50">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                    <User size={18} />
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary overflow-hidden">
+                    {currentStaff.photoUrl ? (
+                      <img src={currentStaff.photoUrl} alt={currentStaff.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <User size={18} />
+                    )}
                   </div>
                   <div className="text-left hidden sm:block">
                     <p className="text-xs font-bold text-slate-900 leading-none">{currentStaff.name}</p>

@@ -52,12 +52,14 @@ export type StaffMember = {
   name: string;
   counter: string;
   status: 'online' | 'offline' | 'break' | 'lunch';
+  photoUrl?: string;
   updatedAt?: Date;
 };
 
 type QueueContextType = {
   queue: QueueItem[];
   staff: StaffMember[];
+  allStaff: StaffMember[];
   userRole: UserRole;
   setUserRole: (role: UserRole) => void;
   addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => Promise<QueueItem | null>;
@@ -131,27 +133,30 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     })) as QueueItem[];
   }, [rawQueue]);
 
-  const staff = useMemo(() => {
+  const allStaff = useMemo(() => {
     if (!rawStaff) return [];
-    const STALE_THRESHOLD_MS = 60000; // Increased to 60s for better stability with clock sync
+    return rawStaff.map(member => ({
+      ...member,
+      updatedAt: (member.updatedAt as Timestamp)?.toDate(),
+    })) as StaffMember[];
+  }, [rawStaff]);
+
+  const staff = useMemo(() => {
+    const STALE_THRESHOLD_MS = 60000;
     const currentStaffId = typeof window !== 'undefined' ? sessionStorage.getItem('session-staff-id') : null;
 
-    return rawStaff
-      .map(member => ({
-        ...member,
-        updatedAt: (member.updatedAt as Timestamp)?.toDate(),
-      }))
+    return allStaff
       .filter(member => {
         if (member.status === 'offline') return false;
         
-        // Never filter out the current user session - if we are the user, we are active
+        // Never filter out the current user session
         if (currentStaffId && member.id === currentStaffId) return true;
         
         if (!member.updatedAt) return false;
         const isStale = (now.getTime() - member.updatedAt.getTime()) > STALE_THRESHOLD_MS;
         return !isStale;
       }) as StaffMember[];
-  }, [rawStaff, now]);
+  }, [allStaff, now]);
 
   const isBranchOpen = staff.length > 0;
   const isAllStaffOnBreak = isBranchOpen && staff.every(s => s.status === 'break' || s.status === 'lunch');
@@ -294,7 +299,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   return (
     <QueueContext.Provider value={{ 
-      queue, staff, userRole, setUserRole, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
+      queue, staff, allStaff, userRole, setUserRole, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
       acknowledgeCall, currentCalling, getQueuePosition, updateStaffStatus, logoutStaff,
       avgServiceTime, trafficLevel, isInitialLoading, isBranchOpen, isAllStaffOnBreak
     }}>
