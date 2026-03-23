@@ -81,6 +81,13 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const auth = useAuth();
   const { user } = useUser();
   const [userRole, setUserRoleState] = useState<UserRole>('none');
+  const [now, setNow] = useState(new Date());
+
+  // Heartbeat timer for staleness check
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Load role from session storage on mount
   useEffect(() => {
@@ -122,11 +129,24 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const staff = useMemo(() => {
     if (!rawStaff) return [];
-    return rawStaff.map(member => ({
-      ...member,
-      updatedAt: (member.updatedAt as Timestamp)?.toDate(),
-    })) as StaffMember[];
-  }, [rawStaff]);
+    
+    const STALE_THRESHOLD_MS = 20000; // 20 seconds staleness threshold
+
+    return rawStaff
+      .map(member => ({
+        ...member,
+        updatedAt: (member.updatedAt as Timestamp)?.toDate(),
+      }))
+      .filter(member => {
+        // If they are explicitly offline, hide them
+        if (member.status === 'offline') return false;
+        if (!member.updatedAt) return false;
+        
+        // Heartbeat staleness check: if they haven't updated in 20s, they are effectively offline
+        const isStale = (now.getTime() - member.updatedAt.getTime()) > STALE_THRESHOLD_MS;
+        return !isStale;
+      }) as StaffMember[];
+  }, [rawStaff, now]);
 
   const avgServiceTime = useMemo(() => {
     const servedItems = queue.filter(q => q.status === 'served' && q.calledAt && q.servedAt);
@@ -225,8 +245,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const updateStaffStatus = (newStaff: StaffMember) => {
     // Occupied logic: Check if ANY OTHER staff ID is currently online at this counter.
-    // If the ID matches newStaff.id, it's the same person re-logging, so it's NOT occupied.
-    const occupant = staff.find(s => s.status !== 'offline' && s.counter === newStaff.counter);
+    // Use the filtered 'staff' list which already excludes stale/offline members.
+    const occupant = staff.find(s => s.counter === newStaff.counter);
     const isOccupiedByOther = occupant && occupant.id !== newStaff.id;
 
     if (isOccupiedByOther && newStaff.status !== 'offline') {

@@ -37,10 +37,13 @@ import {
 } from "@/components/ui/table";
 import { cn } from '@/lib/utils';
 import { Input } from "@/components/ui/input";
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 
 const CALL_TIMEOUT_SECONDS = 180; // 3 Minutes
 
 export const StaffDashboard: React.FC = () => {
+  const db = useFirestore();
   const { 
     queue, 
     staff,
@@ -79,9 +82,21 @@ export const StaffDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // AUTO-LOGOUT ON TAB CLOSE
-  // This effect ensures that if the staff member closes the browser tab, 
-  // their counter status is updated to 'offline' in Firestore immediately.
+  // HEARTBEAT SYSTEM
+  // This ensures the desk stays "online" in the UI. 
+  // If the pulse stops (e.g. tab closed), the desk will disappear from lists within 20s.
+  useEffect(() => {
+    if (!staffId || userRole !== 'staff' || !mounted) return;
+
+    const heartbeat = setInterval(() => {
+      const docRef = doc(db, 'staffMembers', staffId);
+      updateDoc(docRef, { updatedAt: serverTimestamp() });
+    }, 5000); // Pulse every 5 seconds
+
+    return () => clearInterval(heartbeat);
+  }, [staffId, userRole, mounted, db]);
+
+  // AUTO-LOGOUT ON TAB CLOSE (BEST EFFORT)
   useEffect(() => {
     const handleUnload = () => {
       if (staffId) {
@@ -222,7 +237,7 @@ export const StaffDashboard: React.FC = () => {
                 disabled={!!myCurrentClient}
                 className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-xl h-9"
               >
-                {isOnBreak ? <><RotateCcw size={16} className="mr-2" /> Resume</> : <><Coffee size={16} className="mr-2" /> Take Break</>}
+                {isOnBreak ? <><RotateCcw size={16} className="mr-2" /> Resume</> : <>< Coffee size={16} className="mr-2" /> Take Break</>}
               </Button>
               <Button 
                 variant="outline" 
