@@ -1,8 +1,29 @@
 
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
+import React, { createContext, useContext, useMemo, useEffect, useState } from 'react';
 import { toast } from '@/hooks/use-toast';
+import { 
+  collection, 
+  query, 
+  orderBy, 
+  doc, 
+  addDoc, 
+  updateDoc, 
+  setDoc, 
+  serverTimestamp, 
+  Timestamp,
+  where,
+  getDocs,
+  limit
+} from 'firebase/firestore';
+import { 
+  useFirestore, 
+  useCollection, 
+  useMemoFirebase,
+  addDocumentNonBlocking,
+  updateDocumentNonBlocking
+} from '@/firebase';
 
 export type ServiceType = 'General' | 'Corporate' | 'Priority';
 
@@ -27,12 +48,13 @@ export type StaffMember = {
   name: string;
   counter: string;
   status: 'online' | 'offline' | 'break';
+  updatedAt?: Date;
 };
 
 type QueueContextType = {
   queue: QueueItem[];
   staff: StaffMember[];
-  addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => QueueItem;
+  addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => Promise<QueueItem>;
   callNext: (staffName: string, counter: string) => void;
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
@@ -48,67 +70,38 @@ type QueueContextType = {
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'queueflow_v1_state';
-
 export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [nextNumber, setNextNumber] = useState(1);
-  const [isLoaded, setIsLoaded] = useState(false);
-  
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.queue) {
-          const processedQueue = parsed.queue.map((item: any) => ({
-            ...item,
-            joinedAt: new Date(item.joinedAt),
-            calledAt: item.calledAt ? new Date(item.calledAt) : undefined,
-            servedAt: item.servedAt ? new Date(item.servedAt) : undefined,
-          }));
-          setQueue(processedQueue);
-        }
-        if (parsed.staff) setStaff(parsed.staff);
-        if (parsed.nextNumber) setNextNumber(parsed.nextNumber);
-      } catch (e) {
-        console.error("Failed to parse queue state", e);
-      }
-    }
-    setIsLoaded(true);
-  }, []);
+  const db = useFirestore();
 
-  useEffect(() => {
-    if (isLoaded) {
-      const stateToSave = JSON.stringify({ queue, staff, nextNumber });
-      localStorage.setItem(STORAGE_KEY, stateToSave);
-    }
-  }, [queue, staff, nextNumber, isLoaded]);
+  // --- Real-time Listeners ---
+  const queueQuery = useMemoFirebase(() => {
+    return query(collection(db, 'queueItems'), orderBy('joinedAt', 'asc'));
+  }, [db]);
+  const { data: rawQueue } = useCollection(queueQuery);
 
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          const processedQueue = parsed.queue.map((item: any) => ({
-            ...item,
-            joinedAt: new Date(item.joinedAt),
-            calledAt: item.calledAt ? new Date(item.calledAt) : undefined,
-            servedAt: item.servedAt ? new Date(item.servedAt) : undefined,
-          }));
-          setQueue(processedQueue);
-          setStaff(parsed.staff || []);
-          setNextNumber(parsed.nextNumber || 1);
-        } catch (e) {
-          console.error("Failed to sync storage", e);
-        }
-      }
-    };
+  const staffQuery = useMemoFirebase(() => {
+    return query(collection(db, 'staffMembers'));
+  }, [db]);
+  const { data: rawStaff } = useCollection(staffQuery);
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  // --- Process Firestore Timestamps ---
+  const queue = useMemo(() => {
+    if (!rawQueue) return [];
+    return rawQueue.map(item => ({
+      ...item,
+      joinedAt: (item.joinedAt as Timestamp)?.toDate() || new Date(),
+      calledAt: (item.calledAt as Timestamp)?.toDate(),
+      servedAt: (item.servedAt as Timestamp)?.toDate(),
+    })) as QueueItem[];
+  }, [rawQueue]);
+
+  const staff = useMemo(() => {
+    if (!rawStaff) return [];
+    return rawStaff.map(member => ({
+      ...member,
+      updatedAt: (member.updatedAt as Timestamp)?.toDate(),
+    })) as StaffMember[];
+  }, [rawStaff]);
 
   const avgServiceTime = useMemo(() => {
     const servedItems = queue.filter(q => q.status === 'served' && q.calledAt && q.servedAt);
@@ -127,27 +120,30 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return 'Busy';
   }, [queue]);
 
-  const addToQueue = (name: string, serviceType: ServiceType = 'General', situation?: string, preferredCounter?: string) => {
-    const newItem: QueueItem = {
-      id: Math.random().toString(36).substr(2, 9),
-      number: nextNumber,
+  const addToQueue = async (name: string, serviceType: ServiceType = 'General', situation?: string, preferredCounter?: string) => {
+    // Generate next number locally based on current queue length or latest ticket
+    const latestTicket = queue.length > 0 ? Math.max(...queue.map(q => q.number)) : 0;
+    const nextNum = latestTicket + 1;
+
+    const newItem = {
+      number: nextNum,
       name,
       serviceType,
-      situation,
+      situation: situation || "",
       status: 'waiting',
-      joinedAt: new Date(),
-      preferredCounter: preferredCounter === '' ? undefined : preferredCounter,
+      joinedAt: serverTimestamp(),
+      preferredCounter: preferredCounter === '' ? "" : (preferredCounter || ""),
       acknowledged: false
     };
-    setQueue(prev => [...prev, newItem]);
-    setNextNumber(prev => prev + 1);
-    return newItem;
+
+    const docRef = await addDocumentNonBlocking(collection(db, 'queueItems'), newItem);
+    return { ...newItem, id: docRef?.id || "", joinedAt: new Date() } as unknown as QueueItem;
   };
 
   const callNext = (staffName: string, counter: string) => {
     const nextWaiting = queue.find(q => 
       q.status === 'waiting' && 
-      (q.preferredCounter === counter || !q.preferredCounter)
+      (q.preferredCounter === counter || q.preferredCounter === "" || !q.preferredCounter)
     );
 
     if (!nextWaiting) {
@@ -155,22 +151,24 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    setQueue(prev => prev.map(q => 
-      q.id === nextWaiting.id ? { 
-        ...q, 
-        status: 'calling', 
-        assignedStaff: staffName, 
-        assignedCounter: counter, 
-        calledAt: new Date(),
-        acknowledged: false
-      } : q
-    ));
+    const docRef = doc(db, 'queueItems', nextWaiting.id);
+    updateDocumentNonBlocking(docRef, {
+      status: 'calling',
+      assignedStaff: staffName,
+      assignedCounter: counter,
+      calledAt: serverTimestamp(),
+      acknowledged: false
+    });
     
     toast({ title: "Client Called", description: `Calling #${nextWaiting.number.toString().padStart(3, '0')} to Desk ${counter}` });
   };
 
   const skipCurrent = (id: string) => {
-    setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'skipped', servedAt: new Date() } : q));
+    const docRef = doc(db, 'queueItems', id);
+    updateDocumentNonBlocking(docRef, { 
+      status: 'skipped', 
+      servedAt: serverTimestamp() 
+    });
   };
 
   const recallCurrent = (id: string) => {
@@ -181,11 +179,16 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const markServed = (id: string) => {
-    setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served', servedAt: new Date() } : q));
+    const docRef = doc(db, 'queueItems', id);
+    updateDocumentNonBlocking(docRef, { 
+      status: 'served', 
+      servedAt: serverTimestamp() 
+    });
   };
 
   const acknowledgeCall = (id: string) => {
-    setQueue(prev => prev.map(q => q.id === id ? { ...q, acknowledged: true } : q));
+    const docRef = doc(db, 'queueItems', id);
+    updateDocumentNonBlocking(docRef, { acknowledged: true });
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
@@ -194,18 +197,22 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already serving at this desk." });
       return false;
     }
-    setStaff(prev => {
-      const filtered = prev.filter(s => s.id !== newStaff.id);
-      return [...filtered, newStaff];
-    });
+
+    const docRef = doc(db, 'staffMembers', newStaff.id);
+    setDoc(docRef, {
+      ...newStaff,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    
     return true;
   };
 
   const logoutStaff = (id: string) => {
-    setStaff(prev => prev.map(s => s.id === id ? { ...s, status: 'offline' } : s));
+    const docRef = doc(db, 'staffMembers', id);
+    updateDocumentNonBlocking(docRef, { status: 'offline' });
   };
 
-  const currentCalling = queue.find(q => q.status === 'calling') || null;
+  const currentCalling = useMemo(() => queue.find(q => q.status === 'calling') || null, [queue]);
 
   const getQueuePosition = (id: string) => {
     const item = queue.find(q => q.id === id);
