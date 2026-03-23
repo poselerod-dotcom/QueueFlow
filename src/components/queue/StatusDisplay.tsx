@@ -5,13 +5,15 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, AlertCircle, CheckCircle2, User, MapPin } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, AlertCircle, CheckCircle2, User, MapPin, MonitorCheck } from "lucide-react";
 import { useQueue, QueueItem } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
-  const { queue, getQueuePosition, currentCalling, acknowledgeCall } = useQueue();
+  const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall } = useQueue();
   const [mounted, setMounted] = useState(false);
   const { toast } = useToast();
   const [hasNotifiedCall, setHasNotifiedCall] = useState(false);
@@ -45,7 +47,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
       } catch (e) {}
     }
 
-    // Almost there notification
     if (position === 1 && !hasNotifiedNext && customer?.status === 'waiting') {
       setHasNotifiedNext(true);
       toast({
@@ -107,6 +108,11 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                `Waiting - Position ${position}`}
             </Badge>
           </div>
+          {customer.preferredCounter && !isCalling && (
+            <div className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              Targeting Counter {customer.preferredCounter}
+            </div>
+          )}
         </CardHeader>
         <CardContent className="pt-8 space-y-6">
           {isCalling ? (
@@ -134,8 +140,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                   <CheckCircle2 size={18} /> Staff notified that you are on your way.
                 </div>
               )}
-              
-              <p className="text-center text-[11px] text-muted-foreground italic">Please make your way to the counter immediately.</p>
             </div>
           ) : isServed ? (
             <div className="bg-green-50 border border-green-200 rounded-2xl p-8 text-center">
@@ -144,14 +148,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
               </div>
               <CardTitle className="text-green-800 font-headline">Visit Complete</CardTitle>
               <p className="text-green-600 mt-2 text-sm font-medium">Thank you for choosing Bank of City.</p>
-            </div>
-          ) : isSkipped ? (
-             <div className="bg-red-50 border border-red-200 rounded-2xl p-8 text-center">
-              <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <AlertCircle size={32} />
-              </div>
-              <CardTitle className="text-red-800 font-headline">Call Expired</CardTitle>
-              <p className="text-red-600 mt-2 text-sm font-medium">Please rejoin the queue or speak with a floor manager.</p>
             </div>
           ) : (
             <>
@@ -166,6 +162,44 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                   <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter">Est. Wait</p>
                   <p className="text-3xl font-headline font-bold text-primary">{estTime}m</p>
                 </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                    <MonitorCheck size={14} /> Live Desk Tracker
+                  </h4>
+                  <Badge variant="outline" className="text-[8px] opacity-70">REAL-TIME</Badge>
+                </div>
+                <ScrollArea className="w-full whitespace-nowrap pb-2">
+                  <div className="flex gap-2">
+                    {staff.filter(s => s.status === 'online').map((s) => {
+                      const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
+                      const isAssignedToMe = customer.assignedCounter === s.counter && isCalling;
+                      
+                      return (
+                        <div
+                          key={s.id}
+                          className={cn(
+                            "flex flex-col items-center justify-center p-3 rounded-xl border transition-all min-w-[80px]",
+                            isAssignedToMe 
+                              ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
+                              : isBusy 
+                                ? "bg-slate-50 border-slate-100 opacity-60" 
+                                : "bg-white border-slate-100"
+                          )}
+                        >
+                          <span className="text-[8px] font-black uppercase opacity-70">Desk</span>
+                          <span className="text-lg font-headline font-bold">{s.counter}</span>
+                          <div className={cn("w-1 h-1 rounded-full mt-1", isBusy ? "bg-orange-400" : "bg-green-400")} />
+                          <span className="text-[8px] font-bold mt-1 uppercase tracking-tighter">
+                            {isBusy ? 'Busy' : 'Free'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
               </div>
 
               <div className="space-y-2">

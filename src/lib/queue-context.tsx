@@ -18,6 +18,7 @@ export type QueueItem = {
   servedAt?: Date;
   assignedStaff?: string;
   assignedCounter?: string;
+  preferredCounter?: string;
   acknowledged?: boolean;
 };
 
@@ -31,7 +32,7 @@ export type StaffMember = {
 type QueueContextType = {
   queue: QueueItem[];
   staff: StaffMember[];
-  addToQueue: (name: string, serviceType?: ServiceType, situation?: string) => QueueItem;
+  addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => QueueItem;
   callNext: (staffName: string, counter: string) => void;
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
@@ -88,7 +89,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
   }, [queue, staff, nextNumber]);
 
-  const addToQueue = (name: string, serviceType: ServiceType = 'General', situation?: string) => {
+  const addToQueue = (name: string, serviceType: ServiceType = 'General', situation?: string, preferredCounter?: string) => {
     const newItem: QueueItem = {
       id: Math.random().toString(36).substr(2, 9),
       number: nextNumber,
@@ -97,6 +98,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       situation,
       status: 'waiting',
       joinedAt: new Date(),
+      preferredCounter
     };
     setQueue(prev => [...prev, newItem]);
     setNextNumber(prev => prev + 1);
@@ -104,8 +106,12 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = (staffName: string, counter: string) => {
+    // 1. Try to find someone who specifically requested this counter
+    const preferredMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
+    
+    // 2. Otherwise, look for priority, then the next standard person
     const priorityWaiting = queue.find(q => q.status === 'waiting' && q.serviceType === 'Priority');
-    const nextWaiting = priorityWaiting || queue.find(q => q.status === 'waiting');
+    const nextWaiting = preferredMatch || priorityWaiting || queue.find(q => q.status === 'waiting');
 
     if (!nextWaiting) {
       toast({ title: "Queue Empty", description: "There are no customers waiting." });

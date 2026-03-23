@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState } from 'react';
@@ -8,16 +9,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck, MapPin } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export default function JoinPage() {
   const [name, setName] = useState('');
   const [situation, setSituation] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType>('General');
-  const { addToQueue, staff } = useQueue();
+  const [preferredCounter, setPreferredCounter] = useState<string>('');
+  const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
   const activeStaff = staff.filter(s => s.status === 'online');
@@ -25,7 +28,7 @@ export default function JoinPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const customer = addToQueue(name, serviceType, situation);
+    const customer = addToQueue(name, serviceType, situation, preferredCounter);
     router.push(`/status/${customer.id}`);
   };
 
@@ -49,18 +52,6 @@ export default function JoinPage() {
             </div>
             <CardTitle className="text-3xl font-headline font-bold text-slate-900">Join the Queue</CardTitle>
             <CardDescription className="text-lg">Bank of City - Main Branch</CardDescription>
-            
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 py-1.5 flex items-center gap-1.5">
-                <MonitorCheck size={14} />
-                {activeStaff.length} Active {activeStaff.length === 1 ? 'Counter' : 'Counters'}
-              </Badge>
-              {activeStaff.map(s => (
-                <Badge key={s.id} variant="secondary" className="bg-slate-100 text-slate-600 text-[10px] font-bold">
-                  DESK {s.counter}
-                </Badge>
-              ))}
-            </div>
           </CardHeader>
           <CardContent className="bg-white">
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -74,21 +65,6 @@ export default function JoinPage() {
                   className="h-12 border-primary/20 focus-visible:ring-primary rounded-xl"
                   required
                 />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="situation" className="text-slate-700 font-bold">Reason for Visit (Optional)</Label>
-                <div className="relative">
-                  <Textarea 
-                    id="situation" 
-                    placeholder="e.g. Lost debit card, loan inquiry, or accessibility needs" 
-                    value={situation}
-                    onChange={(e) => setSituation(e.target.value)}
-                    className="min-h-[100px] border-primary/20 focus-visible:ring-primary rounded-xl pt-10"
-                  />
-                  <MessageSquare className="absolute top-3 left-3 text-primary/40 w-5 h-5" />
-                </div>
-                <p className="text-[10px] text-muted-foreground italic">Providing a reason helps our staff prepare for your arrival.</p>
               </div>
 
               <div className="space-y-2">
@@ -121,6 +97,60 @@ export default function JoinPage() {
                   ))}
                 </div>
               </div>
+
+              <div className="space-y-3">
+                <Label className="text-slate-700 font-bold flex items-center justify-between">
+                  Target a Counter (Optional)
+                  <Badge variant="outline" className="text-[10px] text-green-600 border-green-200">
+                    <MonitorCheck size={10} className="mr-1" /> {activeStaff.length} Online
+                  </Badge>
+                </Label>
+                <ScrollArea className="w-full whitespace-nowrap pb-2">
+                  <div className="flex gap-2">
+                    {activeStaff.length === 0 ? (
+                      <p className="text-xs text-muted-foreground italic p-2">No counters currently active.</p>
+                    ) : (
+                      activeStaff.map((s) => {
+                        const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setPreferredCounter(preferredCounter === s.counter ? '' : s.counter)}
+                            className={cn(
+                              "flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all min-w-[90px] relative",
+                              preferredCounter === s.counter 
+                                ? "border-primary bg-primary text-white" 
+                                : isBusy 
+                                  ? "border-slate-100 bg-slate-50 opacity-60"
+                                  : "border-slate-100 bg-white hover:border-primary/30"
+                            )}
+                          >
+                            <span className="text-[10px] font-black uppercase opacity-70">Desk</span>
+                            <span className="text-xl font-headline font-bold">{s.counter}</span>
+                            <div className={cn("w-1.5 h-1.5 rounded-full mt-1", isBusy ? "bg-orange-400" : "bg-green-400")} />
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="situation" className="text-slate-700 font-bold">Reason for Visit (Optional)</Label>
+                <div className="relative">
+                  <Textarea 
+                    id="situation" 
+                    placeholder="e.g. Lost debit card, loan inquiry" 
+                    value={situation}
+                    onChange={(e) => setSituation(e.target.value)}
+                    className="min-h-[80px] border-primary/20 focus-visible:ring-primary rounded-xl pt-10"
+                  />
+                  <MessageSquare className="absolute top-3 left-3 text-primary/40 w-5 h-5" />
+                </div>
+              </div>
+
               <Button type="submit" size="lg" className="w-full h-14 rounded-xl font-bold text-lg shadow-lg shadow-primary/20">
                 Join Queue <CheckCircle2 className="ml-2 w-5 h-5" />
               </Button>
@@ -128,7 +158,7 @@ export default function JoinPage() {
           </CardContent>
           <CardFooter className="bg-slate-50 flex flex-col gap-4 text-center py-6">
             <p className="text-sm text-slate-500">
-              Need assistance? Use the AI Chat bubble below to join the queue automatically.
+              Need assistance? Use the AI Chat bubble below to join automatically.
             </p>
           </CardFooter>
         </Card>
