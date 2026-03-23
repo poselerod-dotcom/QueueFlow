@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -18,7 +17,9 @@ import {
   Clock,
   Timer,
   MonitorCheck,
-  History
+  History,
+  Zap,
+  UserCheck
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -29,12 +30,19 @@ export default function AdminPage() {
   const { queue, staff } = useQueue();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [passkey, setPasskey] = useState('');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (passkey === 'admin123') setIsAuthenticated(true);
     else alert('Incorrect Passkey');
   };
+
+  if (!mounted) return null;
 
   if (!isAuthenticated) {
     return (

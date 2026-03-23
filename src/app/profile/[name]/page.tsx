@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQueue, QueueItem } from '@/lib/queue-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -38,6 +38,11 @@ export default function ProfilePage() {
   const router = useRouter();
   const name = decodeURIComponent(params.name as string);
   const { queue, staff } = useQueue();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const isStaff = name !== 'Admin';
   
@@ -97,6 +102,8 @@ export default function ProfilePage() {
     const secs = Math.floor((diff % 60000) / 1000);
     return `${mins}m ${secs}s`;
   };
+
+  if (!mounted) return null;
 
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-12">
