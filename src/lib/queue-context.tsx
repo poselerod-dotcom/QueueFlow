@@ -224,8 +224,12 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    const isOccupied = staff.some(s => s.status !== 'offline' && s.counter === newStaff.counter && s.id !== newStaff.id);
-    if (isOccupied && newStaff.status !== 'offline') {
+    // Occupied logic: Check if ANY OTHER staff ID is currently online at this counter.
+    // If the ID matches newStaff.id, it's the same person re-logging, so it's NOT occupied.
+    const occupant = staff.find(s => s.status !== 'offline' && s.counter === newStaff.counter);
+    const isOccupiedByOther = occupant && occupant.id !== newStaff.id;
+
+    if (isOccupiedByOther && newStaff.status !== 'offline') {
       toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already serving at this desk." });
       return false;
     }
@@ -241,7 +245,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const logoutStaff = (id: string) => {
     const docRef = doc(db, 'staffMembers', id);
-    updateDocumentNonBlocking(docRef, { status: 'offline' });
+    // Directly update Firestore to offline
+    updateDoc(docRef, { status: 'offline', updatedAt: serverTimestamp() });
     setUserRole('none');
   };
 

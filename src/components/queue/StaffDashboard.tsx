@@ -79,11 +79,30 @@ export const StaffDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
+  // AUTO-LOGOUT ON TAB CLOSE
+  // This effect ensures that if the staff member closes the browser tab, 
+  // their counter status is updated to 'offline' in Firestore immediately.
+  useEffect(() => {
+    const handleUnload = () => {
+      if (staffId) {
+        logoutStaff(staffId);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+    };
+  }, [staffId, logoutStaff]);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!staffName || !counter) return;
     
-    const newId = Math.random().toString(36).substr(2, 9);
+    // Check if we already have a session ID, if not create one
+    const existingId = sessionStorage.getItem('session-staff-id');
+    const newId = existingId || Math.random().toString(36).substr(2, 9);
+    
     const success = updateStaffStatus({
       id: newId,
       name: staffName,
