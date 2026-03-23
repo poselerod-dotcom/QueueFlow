@@ -24,7 +24,8 @@ import {
   Clock,
   Navigation,
   Coffee,
-  RotateCcw
+  RotateCcw,
+  Timer
 } from "lucide-react";
 import {
   Table,
@@ -36,6 +37,8 @@ import {
 } from "@/components/ui/table";
 import { cn } from '@/lib/utils';
 import { Input } from "@/components/ui/input";
+
+const CALL_TIMEOUT_SECONDS = 180; // 3 Minutes
 
 export const StaffDashboard: React.FC = () => {
   const { 
@@ -54,6 +57,7 @@ export const StaffDashboard: React.FC = () => {
   const [staffId, setStaffId] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [now, setNow] = useState(new Date());
 
   // Sync internal state with Context when Context changes
   const me = staff.find(s => s.id === staffId);
@@ -70,6 +74,9 @@ export const StaffDashboard: React.FC = () => {
       setCounter(savedCounter);
       setIsLoggedIn(true);
     }
+
+    const interval = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogin = (e: React.FormEvent) => {
@@ -115,6 +122,22 @@ export const StaffDashboard: React.FC = () => {
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
 
+  // Calculate elapsed time for the current call
+  const getElapsedSeconds = (calledAt?: Date) => {
+    if (!calledAt) return 0;
+    return Math.floor((now.getTime() - calledAt.getTime()) / 1000);
+  };
+
+  const elapsed = myCurrentClient ? getElapsedSeconds(myCurrentClient.calledAt) : 0;
+  const remaining = Math.max(0, CALL_TIMEOUT_SECONDS - elapsed);
+  const isTimeout = remaining === 0;
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   if (!isLoggedIn) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[70vh]">
@@ -146,7 +169,7 @@ export const StaffDashboard: React.FC = () => {
 
   const waitingQueue = queue.filter(q => 
     q.status === 'waiting' && 
-    (q.preferredCounter === counter || !q.preferredCounter)
+    (q.preferredCounter === counter || q.preferredCounter === "" || !q.preferredCounter)
   );
 
   const finishedQueue = queue.filter(q => (q.status === 'served' || q.status === 'skipped') && q.assignedCounter === counter).slice().reverse();
@@ -156,7 +179,7 @@ export const StaffDashboard: React.FC = () => {
       <div className="lg:col-span-2 space-y-6">
         <Card className={cn(
           "border-none shadow-lg text-white transition-all duration-500",
-          isOnBreak ? "bg-slate-700" : "bg-gradient-to-br from-primary to-primary/80"
+          isOnBreak ? "bg-slate-700" : isTimeout ? "bg-destructive" : "bg-gradient-to-br from-primary to-primary/80"
         )}>
           <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -207,6 +230,18 @@ export const StaffDashboard: React.FC = () => {
                 <h2 className="text-6xl font-headline font-black">
                   {myCurrentClient ? `#${myCurrentClient.number.toString().padStart(3, '0')}` : '---'}
                 </h2>
+                
+                {myCurrentClient && (
+                  <div className="mt-4 flex flex-col items-center gap-2">
+                    <div className={cn(
+                      "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold",
+                      isTimeout ? "bg-white text-destructive animate-pulse" : "bg-white/20 text-white"
+                    )}>
+                      <Timer size={14} /> {isTimeout ? "TIMEOUT" : `Arriving in ${formatTime(remaining)}`}
+                    </div>
+                  </div>
+                )}
+                
                 <div className="mt-2 flex flex-col items-center gap-1">
                   <p className="font-medium opacity-90">{myCurrentClient ? myCurrentClient.name : isOnBreak ? 'Desk is on break' : 'Waiting for call...'}</p>
                 </div>
@@ -237,8 +272,16 @@ export const StaffDashboard: React.FC = () => {
                 )}
                 
                 <div className="grid grid-cols-2 gap-3">
-                  <Button variant="outline" disabled={!myCurrentClient || isOnBreak} onClick={() => myCurrentClient && skipCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
-                    <SkipForward size={16} className="mr-2" /> Skip
+                  <Button 
+                    variant="outline" 
+                    disabled={!myCurrentClient || isOnBreak} 
+                    onClick={() => myCurrentClient && skipCurrent(myCurrentClient.id)} 
+                    className={cn(
+                      "border-white/30 text-white h-12 rounded-xl font-bold transition-all",
+                      isTimeout ? "bg-white text-destructive hover:bg-white/90 shadow-lg scale-105" : "bg-white/10 hover:bg-white/20"
+                    )}
+                  >
+                    <SkipForward size={16} className="mr-2" /> Skip {isTimeout && "(Timeout)"}
                   </Button>
                   <Button variant="outline" disabled={!myCurrentClient || isOnBreak} onClick={() => myCurrentClient && recallCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
                     <RefreshCcw size={16} className="mr-2" /> Recall

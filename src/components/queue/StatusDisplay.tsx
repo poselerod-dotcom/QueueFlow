@@ -5,12 +5,14 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2, Coffee } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2, Coffee, Timer, AlertTriangle } from "lucide-react";
 import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+
+const CALL_TIMEOUT_SECONDS = 180; // 3 Minutes
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
   const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall, avgServiceTime } = useQueue();
@@ -18,6 +20,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   const { toast } = useToast();
   const [hasNotifiedCall, setHasNotifiedCall] = useState(false);
   const [hasNotifiedNext, setHasNotifiedNext] = useState(false);
+  const [now, setNow] = useState(new Date());
   
   const customer = queue.find(q => q.id === customerId);
   const position = getQueuePosition(customerId);
@@ -25,6 +28,8 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
 
   useEffect(() => {
     setMounted(true);
+    const interval = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(interval);
   }, []);
 
   const speakAnnouncement = useCallback((ticket: number, counter: string) => {
@@ -70,15 +75,32 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   
   const estTime = position > 0 ? position * avgServiceTime : 0;
 
+  // Calculate elapsed time for the call
+  const elapsed = isCalling && customer.calledAt ? Math.floor((now.getTime() - customer.calledAt.getTime()) / 1000) : 0;
+  const remaining = Math.max(0, CALL_TIMEOUT_SECONDS - elapsed);
+  const isTimeout = remaining === 0;
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div className="space-y-6 w-full max-w-md mx-auto">
       {isCalling && (
-        <div className="bg-primary text-white p-4 rounded-2xl flex items-center justify-between shadow-2xl animate-pulse border-4 border-white">
+        <div className={cn(
+          "p-4 rounded-2xl flex items-center justify-between shadow-2xl border-4 border-white transition-colors duration-500",
+          isTimeout ? "bg-destructive text-white" : "bg-primary text-white animate-pulse"
+        )}>
           <div className="flex items-center gap-3">
-            <Bell className="animate-bounce" />
-            <span className="font-bold">Now Serving Your Ticket!</span>
+            {isTimeout ? <AlertTriangle className="animate-bounce" /> : <Bell className="animate-bounce" />}
+            <span className="font-bold">{isTimeout ? "Call Timeout - Please Hurry!" : "Now Serving Your Ticket!"}</span>
           </div>
-          <Volume2 size={20} className="animate-pulse" />
+          <div className="flex flex-col items-end">
+             <span className="text-[10px] font-black uppercase opacity-70">Remaining</span>
+             <span className="text-xl font-headline font-black">{formatTime(remaining)}</span>
+          </div>
         </div>
       )}
 
@@ -121,6 +143,17 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
               <div className="bg-accent/10 border-2 border-accent border-dashed rounded-2xl p-8 text-center relative overflow-hidden">
                 <p className="text-xs font-bold uppercase tracking-widest text-accent mb-2">Proceed To</p>
                 <h3 className="text-5xl font-headline font-black text-accent-foreground">COUNTER {customer.assignedCounter}</h3>
+                
+                <div className="mt-4 flex flex-col items-center gap-1">
+                   <div className={cn(
+                     "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold",
+                     isTimeout ? "bg-destructive text-white" : "bg-accent/20 text-accent"
+                   )}>
+                     <Timer size={14} /> {isTimeout ? "TIMER EXPIRED" : `Please arrive within ${formatTime(remaining)}`}
+                   </div>
+                   {isTimeout && <p className="text-[10px] text-destructive font-bold mt-1">Ticket may be skipped shortly</p>}
+                </div>
+
                 <div className="mt-6 flex items-center justify-center gap-2 text-slate-600">
                   <div className="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent">
                     <User size={16} />
