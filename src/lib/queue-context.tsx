@@ -40,7 +40,7 @@ type QueueContextType = {
   acknowledgeCall: (id: string) => void;
   currentCalling: QueueItem | null;
   getQueuePosition: (id: string) => number;
-  updateStaffStatus: (staff: StaffMember) => boolean; // Returns true if successful
+  updateStaffStatus: (staff: StaffMember) => boolean;
   logoutStaff: (id: string) => void;
 };
 
@@ -51,41 +51,40 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [nextNumber, setNextNumber] = useState(1);
 
+  // Sync state from LocalStorage on mount and on storage events
   useEffect(() => {
-    const saved = localStorage.getItem('queueflow-state');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setQueue(parsed.queue.map((q: any) => ({ 
-          ...q, 
-          joinedAt: new Date(q.joinedAt),
-          calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
-          servedAt: q.servedAt ? new Date(q.servedAt) : undefined
-        })));
-        setStaff(parsed.staff || []);
-        setNextNumber(parsed.nextNumber);
-      } catch (e) {
-        console.error("Error loading queue state", e);
-      }
-    }
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'queueflow-state' && e.newValue) {
-        const parsed = JSON.parse(e.newValue);
-        setQueue(parsed.queue.map((q: any) => ({ 
-          ...q, 
-          joinedAt: new Date(q.joinedAt),
-          calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
-          servedAt: q.servedAt ? new Date(q.servedAt) : undefined
-        })));
-        setStaff(parsed.staff || []);
-        setNextNumber(parsed.nextNumber);
+    const syncState = () => {
+      const saved = localStorage.getItem('queueflow-state');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          setQueue(parsed.queue.map((q: any) => ({ 
+            ...q, 
+            joinedAt: new Date(q.joinedAt),
+            calledAt: q.calledAt ? new Date(q.calledAt) : undefined,
+            servedAt: q.servedAt ? new Date(q.servedAt) : undefined
+          })));
+          setStaff(parsed.staff || []);
+          setNextNumber(parsed.nextNumber);
+        } catch (e) {
+          console.error("Error loading queue state", e);
+        }
       }
     };
+
+    syncState();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'queueflow-state') {
+        syncState();
+      }
+    };
+    
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
+  // Update LocalStorage whenever state changes
   useEffect(() => {
     localStorage.setItem('queueflow-state', JSON.stringify({ queue, staff, nextNumber }));
   }, [queue, staff, nextNumber]);
@@ -107,21 +106,19 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = (staffName: string, counter: string) => {
-    // Logic: 
-    // 1. Check for people who specifically chose THIS counter
-    // 2. If no specific match, check for people who chose NO counter (General Pool)
-    // 3. Do NOT pick up someone who specifically chose a DIFFERENT counter
-    
+    // 1. Direct bookings for this desk
     const specificMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
     
-    // Priority check for general pool
+    // 2. Priority check for general pool
     const generalPriority = queue.find(q => q.status === 'waiting' && !q.preferredCounter && q.serviceType === 'Priority');
+    
+    // 3. Normal general pool
     const generalNormal = queue.find(q => q.status === 'waiting' && !q.preferredCounter);
 
     const nextWaiting = specificMatch || generalPriority || generalNormal;
 
     if (!nextWaiting) {
-      toast({ title: "Queue Empty", description: "There are no eligible customers waiting for this counter." });
+      toast({ title: "Queue Empty", description: `No customers waiting for Desk ${counter}.` });
       return;
     }
 
@@ -138,8 +135,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
 
     toast({
-      title: "Calling Next Customer",
-      description: `Now calling ${nextWaiting.serviceType} #${nextWaiting.number.toString().padStart(3, '0')} to Counter ${counter}`,
+      title: "Calling Customer",
+      description: `Ticket #${nextWaiting.number.toString().padStart(3, '0')} proceed to Counter ${counter}`,
     });
   };
 
@@ -149,34 +146,29 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const skipCurrent = (id: string) => {
     setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'skipped', servedAt: new Date() } : q));
-    toast({ title: "Customer Skipped", description: "This ticket has been marked as skipped." });
   };
 
   const recallCurrent = (id: string) => {
-    toast({ title: "Recalling Customer", description: "Paging customer to the service counter again." });
+    toast({ title: "Recalling...", description: "Customer paged again." });
   };
 
   const markServed = (id: string) => {
     setQueue(prev => prev.map(q => q.id === id ? { ...q, status: 'served', servedAt: new Date() } : q));
-    toast({ title: "Transaction Complete", description: "Customer has been served successfully." });
+    toast({ title: "Success", description: "Transaction finalized." });
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    if (newStaff.status === 'online') {
-      const isOccupied = staff.some(s => s.status === 'online' && s.counter === newStaff.counter && s.id !== newStaff.id);
-      if (isOccupied) {
-        toast({ variant: 'destructive', title: "Counter Occupied", description: "Another staff member is already online at this counter." });
-        return false;
-      }
-
-      setStaff(prev => {
-        const filtered = prev.filter(s => s.id !== newStaff.id);
-        return [...filtered, newStaff];
-      });
-      return true;
+    // Prevent same counter duplication
+    const isOccupied = staff.some(s => s.status === 'online' && s.counter === newStaff.counter && s.id !== newStaff.id);
+    if (isOccupied && newStaff.status === 'online') {
+      toast({ variant: 'destructive', title: "Counter Busy", description: "Another officer is already at this desk." });
+      return false;
     }
 
-    setStaff(prev => prev.map(s => s.id === newStaff.id ? newStaff : s));
+    setStaff(prev => {
+      const filtered = prev.filter(s => s.id !== newStaff.id);
+      return [...filtered, newStaff];
+    });
     return true;
   };
 
@@ -190,9 +182,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const item = queue.find(q => q.id === id);
     if (!item || item.status !== 'waiting') return -1;
     
-    // Position is relative to the pool they are in
-    // If they picked a counter, they are in that counter's sub-queue
-    // If they picked no counter, they are in the general pool
+    // Position within the pool (Direct or General)
     const pool = queue.filter(q => 
       q.status === 'waiting' && 
       (item.preferredCounter ? q.preferredCounter === item.preferredCounter : !q.preferredCounter)
