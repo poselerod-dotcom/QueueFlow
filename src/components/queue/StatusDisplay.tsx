@@ -5,13 +5,14 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, Info } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, Info, CheckCircle2, Home } from "lucide-react";
 import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import Link from 'next/link';
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
   const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall } = useQueue();
@@ -102,7 +103,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
           </div>
           {customer.preferredCounter && !isCalling && (
             <div className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Directly Queued for Counter {customer.preferredCounter}
+              Targeting Counter {customer.preferredCounter}
             </div>
           )}
         </CardHeader>
@@ -134,12 +135,19 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
               )}
             </div>
           ) : isServed ? (
-            <div className="bg-green-50 border border-green-200 rounded-2xl p-8 text-center">
-              <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 size={32} />
+            <div className="space-y-6">
+              <div className="bg-green-50 border border-green-200 rounded-2xl p-8 text-center">
+                <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle2 size={32} />
+                </div>
+                <CardTitle className="text-green-800 font-headline mb-2">Visit Complete</CardTitle>
+                <p className="text-green-600 text-sm font-medium">Thank you for choosing Bank of City.</p>
               </div>
-              <CardTitle className="text-green-800 font-headline">Visit Complete</CardTitle>
-              <p className="text-green-600 mt-2 text-sm font-medium">Thank you for choosing Bank of City.</p>
+              <Button asChild variant="outline" className="w-full h-14 rounded-xl font-bold border-slate-200 hover:bg-slate-50">
+                <Link href="/">
+                  <Home className="mr-2 w-5 h-5" /> Done
+                </Link>
+              </Button>
             </div>
           ) : (
             <>
@@ -169,6 +177,8 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                     const isStaffOnline = staff.some(s => s.counter === deskId && s.status === 'online');
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
+                    
+                    // "Almost Finish" logic: If transaction started > 3 minutes ago
                     const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
                     const isBusy = !!activeClient;
                     const isAssignedToMe = customer.assignedCounter === deskId && isCalling;
