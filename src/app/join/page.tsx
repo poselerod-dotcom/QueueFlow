@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState } from 'react';
@@ -8,12 +7,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 export default function JoinPage() {
   const [name, setName] = useState('');
+  const [situation, setSituation] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType>('General');
   const { addToQueue } = useQueue();
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function JoinPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const customer = addToQueue(name, serviceType);
+    const customer = addToQueue(name, serviceType, situation);
     router.push(`/status/${customer.id}`);
   };
 
@@ -59,6 +60,22 @@ export default function JoinPage() {
                   required
                 />
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="situation" className="text-slate-700 font-bold">Reason for Visit (Optional)</Label>
+                <div className="relative">
+                  <Textarea 
+                    id="situation" 
+                    placeholder="e.g. Lost debit card, loan inquiry, or accessibility needs" 
+                    value={situation}
+                    onChange={(e) => setSituation(e.target.value)}
+                    className="min-h-[100px] border-primary/20 focus-visible:ring-primary rounded-xl pt-10"
+                  />
+                  <MessageSquare className="absolute top-3 left-3 text-primary/40 w-5 h-5" />
+                </div>
+                <p className="text-[10px] text-muted-foreground italic">Providing a reason helps our staff prepare for your arrival.</p>
+              </div>
+
               <div className="space-y-2">
                 <Label className="text-slate-700 font-bold">Select Service</Label>
                 <div className="grid grid-cols-1 gap-2">

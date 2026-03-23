@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -18,7 +17,8 @@ import {
   User,
   AlertCircle,
   LogOut,
-  Monitor
+  Monitor,
+  MessageSquareText
 } from "lucide-react";
 import {
   Table,
@@ -154,9 +154,9 @@ export const StaffDashboard: React.FC = () => {
 
             {currentCalling?.situation && (
               <div className="mt-6 bg-white/10 p-4 rounded-xl border border-white/20 flex items-start gap-3">
-                <AlertCircle className="shrink-0" size={20} />
+                <MessageSquareText className="shrink-0 text-white/70" size={20} />
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-widest opacity-70">Client Situation (AI Detected)</p>
+                  <p className="text-xs font-bold uppercase tracking-widest opacity-70">Client Reason / Needs</p>
                   <p className="text-sm font-medium italic">"{currentCalling.situation}"</p>
                 </div>
               </div>
@@ -175,14 +175,14 @@ export const StaffDashboard: React.FC = () => {
           <CardContent>
             <div className="rounded-md border overflow-hidden">
               <Table>
-                <TableHeader><TableRow className="bg-muted/50"><TableHead>#</TableHead><TableHead>Client</TableHead><TableHead>Aspect</TableHead><TableHead>Wait</TableHead><TableHead className="text-right"></TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-muted/50"><TableHead>#</TableHead><TableHead>Client</TableHead><TableHead>Reason / Aspect</TableHead><TableHead>Wait</TableHead><TableHead className="text-right"></TableHead></TableRow></TableHeader>
                 <TableBody>
                   {waitingQueue.length === 0 ? <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">The queue is clear.</TableCell></TableRow> :
                     waitingQueue.map((item, idx) => (
                       <TableRow key={item.id} className={cn(item.serviceType === 'Priority' ? "bg-orange-50/50" : "", idx === 0 ? "border-l-4 border-l-primary" : "")}>
                         <TableCell className="font-bold text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
                         <TableCell><div className="flex flex-col"><span className="font-medium">{item.name}</span><span className="text-[10px] uppercase text-muted-foreground font-bold">{item.serviceType}</span></div></TableCell>
-                        <TableCell><span className="text-xs text-slate-500 italic truncate block max-w-[150px]">{item.situation || "---"}</span></TableCell>
+                        <TableCell><span className="text-xs text-slate-500 italic truncate block max-w-[200px]">{item.situation || "No reason provided"}</span></TableCell>
                         <TableCell className="text-muted-foreground text-sm">{Math.floor((new Date().getTime() - item.joinedAt.getTime()) / 60000)}m</TableCell>
                         <TableCell className="text-right"><ChevronRight className="w-4 h-4 text-slate-300 ml-auto" /></TableCell>
                       </TableRow>

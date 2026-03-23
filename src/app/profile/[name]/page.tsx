@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useMemo } from 'react';
@@ -18,7 +17,8 @@ import {
   Zap,
   ShieldCheck,
   Timer,
-  ExternalLink
+  ExternalLink,
+  MessageSquare
 } from "lucide-react";
 import Link from 'next/link';
 import { 
@@ -172,7 +172,7 @@ export default function ProfilePage() {
                   <CardTitle className="text-lg font-headline flex items-center gap-2">
                     <Calendar size={18} className="text-primary" /> Service Log & Optimization History
                   </CardTitle>
-                  <CardDescription>Detailed record of transaction start and end times</CardDescription>
+                  <CardDescription>Detailed record of transaction reasons and timing</CardDescription>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
@@ -182,10 +182,10 @@ export default function ProfilePage() {
                       <TableRow>
                         <TableHead className="w-[80px]">Case #</TableHead>
                         <TableHead>Customer</TableHead>
+                        <TableHead>Reason / Need</TableHead>
                         <TableHead>Type</TableHead>
-                        <TableHead>Started</TableHead>
-                        <TableHead>Ended</TableHead>
-                        <TableHead className="text-right">Duration</TableHead>
+                        <TableHead>Duration</TableHead>
+                        <TableHead className="text-right">Time</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -201,18 +201,25 @@ export default function ProfilePage() {
                             <TableCell className="font-black text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
                             <TableCell className="font-bold text-slate-900">{item.name}</TableCell>
                             <TableCell>
+                              <div className="flex items-start gap-2 max-w-[200px]">
+                                <MessageSquare size={12} className="mt-1 text-slate-400 shrink-0" />
+                                <span className="text-xs text-slate-600 italic line-clamp-2">{item.situation || "---"}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
                               {item.serviceType === 'Priority' ? (
                                 <Badge className="bg-orange-500 text-[10px] h-5">Priority</Badge>
                               ) : (
                                 <Badge variant="outline" className="text-[10px] h-5">{item.serviceType}</Badge>
                               )}
                             </TableCell>
-                            <TableCell className="text-slate-500 font-medium">{formatTime(item.calledAt)}</TableCell>
-                            <TableCell className="text-slate-500 font-medium">{formatTime(item.servedAt)}</TableCell>
-                            <TableCell className="text-right">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-black">
-                                <Timer size={12} /> {calculateDuration(item.calledAt, item.servedAt)}
+                            <TableCell>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-black">
+                                <Timer size={10} /> {calculateDuration(item.calledAt, item.servedAt)}
                               </span>
+                            </TableCell>
+                            <TableCell className="text-right text-[10px] text-slate-500 font-medium">
+                              {formatTime(item.calledAt)} - {formatTime(item.servedAt)}
                             </TableCell>
                           </TableRow>
                         ))
