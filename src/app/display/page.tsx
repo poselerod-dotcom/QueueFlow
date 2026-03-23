@@ -18,7 +18,7 @@ import {
 import { cn } from '@/lib/utils';
 
 export default function TVDisplayPage() {
-  const { queue, staff, trafficLevel, isBranchOpen } = useQueue();
+  const { queue, staff, trafficLevel, isBranchOpen, avgServiceTime } = useQueue();
   const [mounted, setMounted] = useState(false);
   const [lastCalledId, setLastCalledId] = useState<string | null>(null);
 
