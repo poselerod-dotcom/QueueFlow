@@ -133,7 +133,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const staff = useMemo(() => {
     if (!rawStaff) return [];
-    const STALE_THRESHOLD_MS = 30000; // Reduced to 30s for better responsiveness
+    const STALE_THRESHOLD_MS = 60000; // Increased to 60s for better stability with clock sync
+    const currentStaffId = typeof window !== 'undefined' ? sessionStorage.getItem('session-staff-id') : null;
 
     return rawStaff
       .map(member => ({
@@ -142,6 +143,10 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }))
       .filter(member => {
         if (member.status === 'offline') return false;
+        
+        // Never filter out the current user session - if we are the user, we are active
+        if (currentStaffId && member.id === currentStaffId) return true;
+        
         if (!member.updatedAt) return false;
         const isStale = (now.getTime() - member.updatedAt.getTime()) > STALE_THRESHOLD_MS;
         return !isStale;
