@@ -5,7 +5,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Monitor, ShieldCheck, ArrowRight, Building2, RefreshCcw, User, QrCode } from "lucide-react";
+import { Monitor, ShieldCheck, ArrowRight, Building2, RefreshCcw, User, QrCode, Tv } from "lucide-react";
 
 export default function PersonnelPortal() {
   return (
@@ -18,7 +18,7 @@ export default function PersonnelPortal() {
         <p className="text-slate-400 font-medium max-w-sm">Authorized Bank of City personnel only. Please select your workspace below.</p>
       </div>
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl">
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl">
         <Card className="bg-slate-800 border-slate-700 text-white hover:border-primary/50 transition-all group overflow-hidden">
           <CardHeader className="pb-4">
             <div className="w-12 h-12 bg-blue-500/10 text-blue-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -82,6 +82,23 @@ export default function PersonnelPortal() {
             <Button asChild variant="outline" className="w-full h-14 border-slate-600 hover:bg-slate-700 text-white rounded-xl font-bold text-lg">
               <Link href="/profile/Admin" className="flex items-center justify-between">
                 View Admin Profile <ArrowRight size={20} />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-slate-800 border-slate-700 text-white border-dashed hover:border-primary/50 transition-all group overflow-hidden lg:col-span-2">
+          <CardHeader className="pb-4">
+            <div className="w-12 h-12 bg-orange-500/10 text-orange-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <Tv size={24} />
+            </div>
+            <CardTitle className="text-2xl font-headline">Lobby TV Display</CardTitle>
+            <CardDescription className="text-slate-400">Launch the public-facing board designed for branch televisions. Shows large tickets and voice calls.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline" className="w-full h-14 border-orange-500/50 hover:bg-orange-500/10 text-orange-400 rounded-xl font-bold text-lg">
+              <Link href="/display" target="_blank" className="flex items-center justify-between">
+                Launch TV Display Mode <ArrowRight size={20} />
               </Link>
             </Button>
           </CardContent>

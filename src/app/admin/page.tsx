@@ -24,7 +24,10 @@ import {
   ExternalLink,
   BarChart3,
   PieChart as PieChartIcon,
-  TrendingUp
+  TrendingUp,
+  Award,
+  Medal,
+  Target
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -99,11 +102,30 @@ export default function AdminPage() {
     return hourlyData;
   }, [queue]);
 
+  const staffPerformance = useMemo(() => {
+    return allStaff.map(s => {
+      const served = queue.filter(q => q.assignedStaff === s.name && q.status === 'served');
+      let avgTime = 0;
+      if (served.length > 0) {
+        const total = served.reduce((acc, q) => {
+          if (q.calledAt && q.servedAt) return acc + (q.servedAt.getTime() - q.calledAt.getTime());
+          return acc;
+        }, 0);
+        avgTime = Math.floor(total / served.length / 60000);
+      }
+      return { 
+        name: s.name, 
+        served: served.length, 
+        avgTime: avgTime || 0,
+        photoUrl: s.photoUrl
+      };
+    }).sort((a, b) => b.served - a.served);
+  }, [allStaff, queue]);
+
   const chartConfig = {
-    count: {
-      label: "Traffic Volume",
-      color: "hsl(var(--primary))",
-    },
+    count: { label: "Volume", color: "hsl(var(--primary))" },
+    served: { label: "Served", color: "hsl(var(--primary))" },
+    avgTime: { label: "Avg Mins", color: "hsl(var(--accent))" },
     General: { label: "General", color: "hsl(var(--primary))" },
     Corporate: { label: "Corporate", color: "hsl(var(--chart-3))" },
     Priority: { label: "Priority", color: "hsl(var(--accent))" },
@@ -175,8 +197,8 @@ export default function AdminPage() {
         </div>
         <div className="flex items-center gap-4">
           <Button asChild variant="outline" size="sm" className="rounded-xl font-bold border-primary/20 text-primary">
-            <Link href="/check-in" target="_blank">
-              <QrCode size={16} className="mr-2" /> Open Branch Kiosk <ExternalLink size={12} className="ml-2 opacity-50" />
+            <Link href="/display" target="_blank">
+              Launch Lobby TV Mode <ExternalLink size={12} className="ml-2 opacity-50" />
             </Link>
           </Button>
           <div className="h-6 w-px bg-slate-200" />
@@ -226,7 +248,6 @@ export default function AdminPage() {
                 </div>
                 <div className="flex gap-1">
                   <Badge variant="outline" className="text-green-600 border-green-200">{onlineStaffCount} On Duty</Badge>
-                  {breakStaffCount > 0 && <Badge variant="outline" className="text-slate-500 border-slate-200">{breakStaffCount} Break/Lunch</Badge>}
                 </div>
               </div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Counters</p>
@@ -248,8 +269,8 @@ export default function AdminPage() {
         </div>
 
         {/* Analytics Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <Card className="border-none shadow-xl bg-white overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <Card className="lg:col-span-2 border-none shadow-xl bg-white overflow-hidden">
             <CardHeader className="bg-slate-50/50 border-b">
               <div className="flex items-center gap-2">
                 <TrendingUp className="text-primary" size={20} />
@@ -294,15 +315,54 @@ export default function AdminPage() {
           <Card className="border-none shadow-xl bg-white overflow-hidden">
             <CardHeader className="bg-slate-50/50 border-b">
               <div className="flex items-center gap-2">
-                <PieChartIcon className="text-accent" size={20} />
+                <Medal className="text-orange-500" size={20} />
                 <div>
-                  <CardTitle className="text-lg">Service Type Distribution</CardTitle>
-                  <CardDescription>Breakdown of current queue by aspect</CardDescription>
+                  <CardTitle className="text-lg">Staff Performance</CardTitle>
+                  <CardDescription>Customer volume by officer</CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="pt-6 flex flex-col md:flex-row items-center gap-8">
-              <div className="h-[250px] w-full md:w-1/2">
+            <CardContent className="pt-6">
+              <div className="space-y-4">
+                {staffPerformance.slice(0, 5).map((s, i) => (
+                  <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-white border-2 border-slate-200 overflow-hidden">
+                        <img 
+                          src={s.photoUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${s.name}`} 
+                          alt={s.name} 
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-slate-900">{s.name}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{s.served} Clients Served</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-black text-primary">{s.avgTime}m</p>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase">Avg Time</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+           <Card className="border-none shadow-xl bg-white overflow-hidden">
+            <CardHeader className="bg-slate-50/50 border-b">
+              <div className="flex items-center gap-2">
+                <PieChartIcon className="text-accent" size={20} />
+                <div>
+                  <CardTitle className="text-lg">Service Distribution</CardTitle>
+                  <CardDescription>Breakdown by transaction type</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-6 flex items-center gap-8">
+              <div className="h-[200px] w-1/2">
                 <ChartContainer config={chartConfig} className="h-full w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -310,8 +370,8 @@ export default function AdminPage() {
                         data={serviceTypeData}
                         cx="50%"
                         cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
+                        innerRadius={50}
+                        outerRadius={70}
                         paddingAngle={5}
                         dataKey="value"
                       >
@@ -324,237 +384,133 @@ export default function AdminPage() {
                   </ResponsiveContainer>
                 </ChartContainer>
               </div>
-              <div className="w-full md:w-1/2 space-y-4">
+              <div className="w-1/2 space-y-4">
                 {serviceTypeData.map((item, i) => (
                   <div key={i} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.fill }} />
-                      <span className="text-sm font-bold text-slate-700">{item.name}</span>
+                      <span className="text-xs font-bold text-slate-600">{item.name}</span>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-black text-slate-900">{item.value}</p>
-                      <p className="text-[10px] text-slate-400 font-bold">
-                        {queue.length > 0 ? Math.round((item.value / queue.length) * 100) : 0}%
-                      </p>
-                    </div>
+                    <span className="text-sm font-black text-slate-900">{item.value}</span>
                   </div>
                 ))}
-                <div className="pt-4 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-xs font-bold uppercase tracking-tighter text-slate-400">
-                    <span>Active Queue</span>
-                    <span className="text-primary">{queue.filter(q => q.status === 'waiting' || q.status === 'calling').length} tickets</span>
-                  </div>
-                </div>
               </div>
             </CardContent>
           </Card>
-        </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <Card className="lg:col-span-2 border-none shadow-xl bg-white flex flex-col min-h-[600px]">
-            <CardHeader className="border-b bg-slate-50/50">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-xl font-headline flex items-center gap-2">
-                    <History className="text-primary" size={24} /> Transaction Aspect Tracking
-                  </CardTitle>
-                  <CardDescription>Real-time log of all customer activities and service history</CardDescription>
-                </div>
-              </div>
+          <Card className="border-none shadow-xl bg-slate-900 text-white">
+            <CardHeader>
+              <CardTitle className="text-lg font-headline flex items-center gap-2">
+                <MonitorCheck size={20} className="text-primary" /> Counter Status Monitor
+              </CardTitle>
+              <CardDescription className="text-slate-400 text-[10px] uppercase tracking-widest font-bold">Real-time Desk Overview</CardDescription>
             </CardHeader>
-            <CardContent className="p-0 flex-1">
-              <ScrollArea className="h-[600px]">
-                <div className="p-6 space-y-6">
-                  {items.length === 0 ? (
-                    <div className="h-64 flex flex-col items-center justify-center text-slate-400 opacity-50">
-                      <AlertCircle size={48} className="mb-4" />
-                      <p className="font-bold">No data currently tracked.</p>
-                      <p className="text-xs mt-2">Try joining the queue in another tab to see live updates.</p>
-                    </div>
-                  ) : (
-                    items.map((item) => {
-                      const assignedOfficer = allStaff.find(s => s.name === item.assignedStaff);
-                      return (
-                        <div key={item.id} className="group p-5 rounded-2xl border border-slate-100 hover:border-primary/50 transition-all bg-white hover:shadow-md">
-                          <div className="flex items-start justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                              <span className="text-lg font-black text-primary font-headline">#{item.number.toString().padStart(3, '0')}</span>
-                              <div className="h-4 w-px bg-slate-200" />
-                              <h4 className="font-bold text-slate-900">{item.name}</h4>
-                              {item.serviceType === 'Priority' ? (
-                                <Badge className="bg-orange-500 border-none"><Accessibility size={12} className="mr-1" /> Priority</Badge>
-                              ) : item.serviceType === 'Corporate' ? (
-                                <Badge className="bg-blue-600 border-none"><Building2 size={12} className="mr-1" /> Corporate</Badge>
-                              ) : (
-                                <Badge variant="outline" className="border-slate-200 text-slate-500">General</Badge>
-                              )}
-                            </div>
-                            <Badge variant={item.status === 'served' ? 'secondary' : item.status === 'calling' ? 'default' : 'outline'} className="font-bold uppercase tracking-tighter text-[10px]">
-                              {item.status}
-                            </Badge>
-                          </div>
-                          
-                          <div className="grid md:grid-cols-3 gap-4">
-                            <div className="bg-slate-50 p-3 rounded-xl col-span-1 md:col-span-2">
-                              <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">Customer Need</p>
-                              <p className="text-sm text-slate-700 font-medium italic">"{item.situation || "Standard banking inquiry"}"</p>
-                            </div>
-                            <div className="bg-primary/5 p-3 rounded-xl">
-                              <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Transaction Timing</p>
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between text-[11px] text-slate-600">
-                                  <span className="flex items-center gap-1"><Clock size={10} /> Joined:</span>
-                                  <span className="font-bold">{item.joinedAt ? item.joinedAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '---'}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-[11px] text-slate-600">
-                                  <span className="flex items-center gap-1"><Timer size={10} /> Duration:</span>
-                                  <span className="font-bold text-primary">{formatDuration(item.calledAt, item.servedAt)}</span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-50">
-                             <div className="flex items-center gap-2">
-                               <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400 overflow-hidden">
-                                 <img 
-                                   src={assignedOfficer?.photoUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${item.assignedStaff || '?'}`} 
-                                   alt={item.assignedStaff || '?'} 
-                                   className="w-full h-full object-cover"
-                                 />
-                               </div>
-                               <p className="text-xs font-bold text-slate-500">
-                                 Served by: <span className="text-slate-900">{item.assignedStaff || 'Unassigned'}</span>
-                                 {item.assignedCounter && <span className="ml-1 text-primary">(Desk {item.assignedCounter})</span>}
-                               </p>
-                             </div>
-                             <p className="text-[10px] text-slate-400">Joined at {item.joinedAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
-                          </div>
-                        </div>
-                      )
-                    })
-                  )}
-                </div>
-              </ScrollArea>
-            </CardContent>
-          </Card>
-
-          <div className="space-y-6">
-            <Card className="border-none shadow-xl bg-slate-900 text-white">
-              <CardHeader>
-                <CardTitle className="text-lg font-headline flex items-center gap-2">
-                  <MonitorCheck size={20} className="text-primary" /> Counter Status Monitor
-                </CardTitle>
-                <CardDescription className="text-slate-400 text-[10px] uppercase tracking-widest font-bold">Real-time Desk Overview</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {desks.map(deskId => {
-                  const officer = staff.find(s => s.counter === deskId);
-                  const isServing = officer && queue.some(q => q.status === 'calling' && q.assignedStaff === officer.name && q.assignedCounter === deskId);
-                  const status = !officer ? 'OFFLINE' : officer.status;
-                  
-                  return (
-                    <div key={deskId} className={cn(
-                      "p-4 rounded-xl border transition-all flex items-center justify-between",
-                      !officer ? "bg-slate-800/30 border-slate-700/50 opacity-50" :
-                      status === 'lunch' ? "bg-indigo-500/10 border-indigo-500/30" :
-                      status === 'break' ? "bg-orange-500/10 border-orange-500/30" :
-                      isServing ? "bg-primary/10 border-primary/30" : "bg-green-500/10 border-green-500/30"
+            <CardContent className="grid grid-cols-3 gap-4">
+              {desks.map(deskId => {
+                const officer = staff.find(s => s.counter === deskId);
+                const isServing = officer && queue.some(q => q.status === 'calling' && q.assignedStaff === officer.name && q.assignedCounter === deskId);
+                const status = !officer ? 'OFFLINE' : officer.status;
+                
+                return (
+                  <div key={deskId} className={cn(
+                    "p-4 rounded-xl border flex flex-col items-center text-center gap-3",
+                    !officer ? "bg-slate-800/30 border-slate-700/50 opacity-50" :
+                    status === 'lunch' ? "bg-indigo-500/10 border-indigo-500/30" :
+                    status === 'break' ? "bg-orange-500/10 border-orange-500/30" :
+                    isServing ? "bg-primary/10 border-primary/30" : "bg-green-500/10 border-green-500/30"
+                  )}>
+                    <div className={cn(
+                      "w-12 h-12 rounded-full flex items-center justify-center border-2 overflow-hidden",
+                      !officer ? "border-slate-700" : 
+                      status === 'lunch' ? "border-indigo-400" :
+                      status === 'break' ? "border-orange-400" :
+                      isServing ? "border-primary animate-pulse" : "border-green-400"
                     )}>
-                      <div className="flex items-center gap-3">
-                        <div className={cn(
-                          "w-10 h-10 rounded-full flex flex-col items-center justify-center border-2 overflow-hidden",
-                          !officer ? "border-slate-700 text-slate-600" : 
-                          status === 'lunch' ? "border-indigo-400 text-indigo-400" :
-                          status === 'break' ? "border-orange-400 text-orange-400" :
-                          isServing ? "border-primary text-primary" : "border-green-400 text-green-400"
-                        )}>
-                          {officer?.photoUrl ? (
-                            <img src={officer.photoUrl} alt={officer.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <>
-                              <span className="text-[7px] font-black uppercase leading-none">Desk</span>
-                              <span className="text-lg font-headline font-black leading-none">{deskId}</span>
-                            </>
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold">{officer ? officer.name : 'Unassigned'}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className={cn(
-                              "w-1.5 h-1.5 rounded-full",
-                              !officer ? "bg-slate-600" : 
-                              status === 'lunch' ? "bg-indigo-400" :
-                              status === 'break' ? "bg-orange-400" :
-                              isServing ? "bg-primary animate-pulse" : "bg-green-400"
-                            )} />
-                            <span className={cn(
-                              "text-[9px] font-black uppercase tracking-tighter",
-                              !officer ? "text-slate-600" : 
-                              status === 'lunch' ? "text-indigo-400" :
-                              status === 'break' ? "text-orange-400" :
-                              isServing ? "text-primary" : "text-green-400"
-                            )}>
-                              {isServing ? 'BUSY' : status.toUpperCase()}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      {officer && (
-                        <Button variant="ghost" size="icon" asChild className="h-8 w-8 text-slate-500 hover:text-white">
-                          <Link href={`/profile/${officer.name}`}><ChevronRight size={16} /></Link>
-                        </Button>
+                      {officer?.photoUrl ? (
+                        <img src={officer.photoUrl} alt={officer.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-xl font-headline font-black">{deskId}</span>
                       )}
                     </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-xl bg-white overflow-hidden">
-              <CardHeader className="bg-primary text-white">
-                <CardTitle className="text-lg font-headline">Quick Insights</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-6 space-y-6">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
-                    <BarChart3 size={24} />
+                    <div>
+                      <p className="text-xs font-bold truncate max-w-[80px]">{officer ? officer.name : 'Closed'}</p>
+                      <Badge variant="outline" className={cn(
+                        "text-[8px] border-none font-black px-1 py-0",
+                        !officer ? "text-slate-600" : isServing ? "text-primary" : "text-green-400"
+                      )}>
+                        {isServing ? 'BUSY' : status.toUpperCase()}
+                      </Badge>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Peak Traffic</p>
-                    <p className="text-lg font-bold text-slate-900">
-                      {volumeTrendData.reduce((prev, curr) => (curr.count > prev.count ? curr : prev), volumeTrendData[0] || {hour: '---', count: 0}).hour}
-                    </p>
-                  </div>
-                </div>
-                
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-orange-50 rounded-2xl flex items-center justify-center text-orange-600">
-                    <Accessibility size={24} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Priority Load</p>
-                    <p className="text-lg font-bold text-slate-900">
-                      {queue.length > 0 ? Math.round((queue.filter(q => q.serviceType === 'Priority').length / queue.length) * 100) : 0}% of volume
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-green-50 rounded-2xl flex items-center justify-center text-green-600">
-                    <MonitorCheck size={24} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Desk Utilization</p>
-                    <p className="text-lg font-bold text-slate-900">
-                      {Math.round((onlineStaffCount / 3) * 100)}% Capacity
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+                );
+              })}
+            </CardContent>
+          </Card>
         </div>
+
+        <Card className="border-none shadow-xl bg-white flex flex-col min-h-[600px]">
+          <CardHeader className="border-b bg-slate-50/50">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-xl font-headline flex items-center gap-2">
+                  <History className="text-primary" size={24} /> Transaction Tracking
+                </CardTitle>
+                <CardDescription>Real-time log of all customer activities</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0 flex-1">
+            <ScrollArea className="h-[600px]">
+              <div className="p-6 space-y-4">
+                {items.length === 0 ? (
+                  <div className="h-64 flex flex-col items-center justify-center text-slate-400 opacity-50">
+                    <AlertCircle size={48} className="mb-4" />
+                    <p className="font-bold">No data currently tracked.</p>
+                  </div>
+                ) : (
+                  items.map((item) => {
+                    const assignedOfficer = allStaff.find(s => s.name === item.assignedStaff);
+                    return (
+                      <div key={item.id} className="p-4 rounded-2xl border border-slate-100 bg-white hover:border-primary/50 transition-all">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3">
+                            <span className="text-lg font-black text-primary font-headline">#{item.number.toString().padStart(3, '0')}</span>
+                            <div>
+                              <h4 className="font-bold text-slate-900">{item.name}</h4>
+                              <p className="text-[10px] text-slate-400 italic">"{item.situation || "Standard visit"}"</p>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                             <Badge variant={item.status === 'served' ? 'secondary' : 'outline'} className="text-[9px] uppercase font-bold">
+                               {item.status}
+                             </Badge>
+                             <p className="text-[10px] text-slate-400 font-medium">
+                               {item.joinedAt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                             </p>
+                          </div>
+                        </div>
+                        <div className="mt-4 pt-4 border-t border-slate-50 flex items-center justify-between">
+                           <div className="flex items-center gap-2">
+                             <div className="w-6 h-6 rounded-full bg-slate-100 overflow-hidden border">
+                               <img 
+                                 src={assignedOfficer?.photoUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${item.assignedStaff}`} 
+                                 className="w-full h-full object-cover" 
+                               />
+                             </div>
+                             <span className="text-[10px] font-bold text-slate-600">Officer: {item.assignedStaff || '---'}</span>
+                           </div>
+                           <span className="text-[10px] font-bold text-primary">
+                             {formatDuration(item.calledAt, item.servedAt)}
+                           </span>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
       </main>
     </div>
   );
