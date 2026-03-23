@@ -54,7 +54,6 @@ export const StaffDashboard: React.FC = () => {
 
   useEffect(() => {
     setMounted(true);
-    // Try to restore session
     const savedId = localStorage.getItem('active-staff-id');
     if (savedId) setStaffId(savedId);
   }, []);
@@ -119,7 +118,14 @@ export const StaffDashboard: React.FC = () => {
     );
   }
 
-  const waitingQueue = queue.filter(q => q.status === 'waiting');
+  // Filter lane for:
+  // 1. People waiting for THIS specific counter
+  // 2. People in the general pool (no counter selected)
+  const waitingQueue = queue.filter(q => 
+    q.status === 'waiting' && 
+    (q.preferredCounter === counter || !q.preferredCounter)
+  );
+
   const finishedQueue = queue.filter(q => q.status === 'served' || q.status === 'skipped').slice().reverse();
 
   const getServiceBadge = (type: ServiceType) => {
@@ -213,23 +219,25 @@ export const StaffDashboard: React.FC = () => {
         <Card className="border-none shadow-md">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <div>
-              <CardTitle className="text-xl font-headline">Incoming Lane</CardTitle>
-              <CardDescription>{waitingQueue.length} clients pending</CardDescription>
+              <CardTitle className="text-xl font-headline">Counter Lane</CardTitle>
+              <CardDescription>{waitingQueue.length} eligible clients pending for Desk {counter}</CardDescription>
             </div>
-            {waitingQueue.some(q => q.serviceType === 'Priority') && <Badge className="bg-orange-500 animate-pulse">Priority in Lane</Badge>}
+            {waitingQueue.some(q => q.preferredCounter === counter) && <Badge className="bg-primary text-white">Direct Bookings</Badge>}
           </CardHeader>
           <CardContent>
             <div className="rounded-md border overflow-hidden">
               <Table>
-                <TableHeader><TableRow className="bg-muted/50"><TableHead>#</TableHead><TableHead>Client</TableHead><TableHead>Reason / Aspect</TableHead><TableHead>Wait</TableHead><TableHead className="text-right"></TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-muted/50"><TableHead>#</TableHead><TableHead>Client</TableHead><TableHead>Reason / Aspect</TableHead><TableHead>Type</TableHead><TableHead className="text-right"></TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {waitingQueue.length === 0 ? <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">The queue is clear.</TableCell></TableRow> :
+                  {waitingQueue.length === 0 ? <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">No eligible clients for this desk.</TableCell></TableRow> :
                     waitingQueue.map((item, idx) => (
-                      <TableRow key={item.id} className={cn(item.serviceType === 'Priority' ? "bg-orange-50/50" : "", idx === 0 ? "border-l-4 border-l-primary" : "")}>
+                      <TableRow key={item.id} className={cn(item.preferredCounter === counter ? "bg-primary/5" : "", idx === 0 ? "border-l-4 border-l-primary" : "")}>
                         <TableCell className="font-bold text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
                         <TableCell><div className="flex flex-col"><span className="font-medium">{item.name}</span><span className="text-[10px] uppercase text-muted-foreground font-bold">{item.serviceType}</span></div></TableCell>
                         <TableCell><span className="text-xs text-slate-500 italic truncate block max-w-[200px]">{item.situation || "No reason provided"}</span></TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{Math.floor((new Date().getTime() - item.joinedAt.getTime()) / 60000)}m</TableCell>
+                        <TableCell>
+                          {item.preferredCounter ? <Badge size="sm" className="bg-primary/20 text-primary border-none text-[9px]">Direct</Badge> : <Badge size="sm" variant="outline" className="text-[9px]">General</Badge>}
+                        </TableCell>
                         <TableCell className="text-right"><ChevronRight className="w-4 h-4 text-slate-300 ml-auto" /></TableCell>
                       </TableRow>
                     ))

@@ -99,7 +99,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       situation,
       status: 'waiting',
       joinedAt: new Date(),
-      preferredCounter
+      preferredCounter: preferredCounter === '' ? undefined : preferredCounter
     };
     setQueue(prev => [...prev, newItem]);
     setNextNumber(prev => prev + 1);
@@ -107,12 +107,21 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = (staffName: string, counter: string) => {
-    const preferredMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
-    const priorityWaiting = queue.find(q => q.status === 'waiting' && q.serviceType === 'Priority');
-    const nextWaiting = preferredMatch || priorityWaiting || queue.find(q => q.status === 'waiting');
+    // Logic: 
+    // 1. Check for people who specifically chose THIS counter
+    // 2. If no specific match, check for people who chose NO counter (General Pool)
+    // 3. Do NOT pick up someone who specifically chose a DIFFERENT counter
+    
+    const specificMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
+    
+    // Priority check for general pool
+    const generalPriority = queue.find(q => q.status === 'waiting' && !q.preferredCounter && q.serviceType === 'Priority');
+    const generalNormal = queue.find(q => q.status === 'waiting' && !q.preferredCounter);
+
+    const nextWaiting = specificMatch || generalPriority || generalNormal;
 
     if (!nextWaiting) {
-      toast({ title: "Queue Empty", description: "There are no customers waiting." });
+      toast({ title: "Queue Empty", description: "There are no eligible customers waiting for this counter." });
       return;
     }
 
@@ -153,19 +162,15 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    // If going online, deactivate any other sessions for this specific counter
     if (newStaff.status === 'online') {
+      const isOccupied = staff.some(s => s.status === 'online' && s.counter === newStaff.counter && s.id !== newStaff.id);
+      if (isOccupied) {
+        toast({ variant: 'destructive', title: "Counter Occupied", description: "Another staff member is already online at this counter." });
+        return false;
+      }
+
       setStaff(prev => {
-        const filtered = prev.map(s => 
-          (s.counter === newStaff.counter && s.id !== newStaff.id) 
-            ? { ...s, status: 'offline' } 
-            : s
-        );
-        
-        const existing = filtered.find(s => s.id === newStaff.id);
-        if (existing) {
-          return filtered.map(s => s.id === newStaff.id ? newStaff : s);
-        }
+        const filtered = prev.filter(s => s.id !== newStaff.id);
         return [...filtered, newStaff];
       });
       return true;
@@ -184,8 +189,16 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const getQueuePosition = (id: string) => {
     const item = queue.find(q => q.id === id);
     if (!item || item.status !== 'waiting') return -1;
-    const waitingItems = queue.filter(q => q.status === 'waiting');
-    return waitingItems.findIndex(q => q.id === id) + 1;
+    
+    // Position is relative to the pool they are in
+    // If they picked a counter, they are in that counter's sub-queue
+    // If they picked no counter, they are in the general pool
+    const pool = queue.filter(q => 
+      q.status === 'waiting' && 
+      (item.preferredCounter ? q.preferredCounter === item.preferredCounter : !q.preferredCounter)
+    );
+    
+    return pool.findIndex(q => q.id === id) + 1;
   };
 
   return (
