@@ -1,19 +1,18 @@
 
 "use client"
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQueue, ServiceType, QueueItem } from '@/lib/queue-context';
+import { useQueue, ServiceType } from '@/lib/queue-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck, Users, Info } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, Users, Info } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function JoinPage() {
@@ -24,6 +23,7 @@ export default function JoinPage() {
   const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
+  // Standardized desk IDs
   const desks = ['1', '2', '3'];
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -120,7 +120,6 @@ export default function JoinPage() {
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
-                    const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
                     const isBusy = !!activeClient;
                     const isSelected = preferredCounter === deskId;
 
@@ -149,23 +148,15 @@ export default function JoinPage() {
                           </div>
                           
                           <div className="text-left">
-                            <div className="flex items-center gap-2">
-                              <p className={cn("font-bold text-sm", isSelected ? "text-white" : "text-slate-900")}>
-                                {!isStaffOnline ? 'Desk Offline' : `Counter ${deskId}`}
-                              </p>
-                              {isStaffOnline && (
-                                <div className={cn(
-                                  "w-2 h-2 rounded-full",
-                                  isAlmostFinish ? "bg-blue-400 animate-pulse" : isBusy ? "bg-orange-500" : "bg-green-500"
-                                )} />
-                              )}
-                            </div>
+                            <p className={cn("font-bold text-sm", isSelected ? "text-white" : "text-slate-900")}>
+                              {!isStaffOnline ? 'Desk Offline' : `Counter ${deskId}`}
+                            </p>
                             <div className="flex items-center gap-2 mt-1">
                               <Badge variant="outline" className={cn(
-                                "text-[9px] px-1.5 py-0 border-none",
-                                isSelected ? "bg-white/20 text-white" : isAlmostFinish ? "bg-blue-100 text-blue-700" : isBusy ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"
+                                "text-[9px] px-2 py-0 border-none font-black",
+                                !isStaffOnline ? "bg-slate-200 text-slate-500" : isBusy ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"
                               )}>
-                                {!isStaffOnline ? 'UNAVAILABLE' : isAlmostFinish ? 'FINISHING SOON' : isBusy ? 'ON TRANSACTION' : 'FREE'}
+                                {!isStaffOnline ? 'OFFLINE' : isBusy ? 'ON TRANSACTION' : 'FREE / AVAILABLE'}
                               </Badge>
                             </div>
                           </div>

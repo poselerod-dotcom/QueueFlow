@@ -5,13 +5,11 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, Info, CheckCircle2, Home } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home } from "lucide-react";
 import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from 'next/link';
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
@@ -103,7 +101,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
           </div>
           {customer.preferredCounter && !isCalling && (
             <div className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Targeting Counter {customer.preferredCounter}
+              Locked to Counter {customer.preferredCounter}
             </div>
           )}
         </CardHeader>
@@ -178,7 +176,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                     const activeClient = queue.find(q => q.status === 'calling' && q.assignedCounter === deskId);
                     const waitingCount = queue.filter(q => q.status === 'waiting' && q.preferredCounter === deskId).length;
                     
-                    const isAlmostFinish = activeClient?.calledAt && (new Date().getTime() - activeClient.calledAt.getTime() > 180000);
                     const isBusy = !!activeClient;
                     const isAssignedToMe = customer.assignedCounter === deskId && isCalling;
                     
@@ -191,11 +188,9 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                             ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
                             : !isStaffOnline
                               ? "bg-slate-50 border-slate-100 opacity-40"
-                              : isAlmostFinish 
-                                ? "bg-blue-50 border-blue-200"
-                                : isBusy 
-                                  ? "bg-orange-50 border-orange-100" 
-                                  : "bg-white border-slate-100 shadow-sm"
+                              : isBusy 
+                                ? "bg-orange-50 border-orange-100" 
+                                : "bg-white border-slate-100 shadow-sm"
                         )}
                       >
                         <span className={cn("text-[8px] font-black uppercase opacity-70", isAssignedToMe ? "text-white" : "text-slate-500")}>Desk</span>
@@ -204,10 +199,10 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                           <div className="flex items-center gap-1">
                             <div className={cn(
                               "w-1.5 h-1.5 rounded-full",
-                              !isStaffOnline ? "bg-slate-300" : isAlmostFinish ? "bg-blue-500 animate-pulse" : isBusy ? "bg-orange-500" : "bg-green-500"
+                              !isStaffOnline ? "bg-slate-300" : isBusy ? "bg-orange-500" : "bg-green-500"
                             )} />
-                            <span className={cn("text-[8px] font-bold uppercase", isAssignedToMe ? "text-white" : !isStaffOnline ? "text-slate-400" : isAlmostFinish ? "text-blue-600" : isBusy ? "text-orange-600" : "text-green-600")}>
-                              {!isStaffOnline ? 'Off' : isAlmostFinish ? 'Soon' : isBusy ? 'Busy' : 'Free'}
+                            <span className={cn("text-[7px] font-black uppercase", isAssignedToMe ? "text-white" : !isStaffOnline ? "text-slate-400" : isBusy ? "text-orange-600" : "text-green-600")}>
+                              {!isStaffOnline ? 'OFF' : isBusy ? 'BUSY' : 'FREE'}
                             </span>
                           </div>
                           <div className={cn("text-[8px] font-black opacity-60", isAssignedToMe ? "text-white" : "text-slate-400")}>
@@ -236,8 +231,8 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                 <ArrowRight className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Now Serving</p>
-                <span className="font-bold text-slate-800">Ticket #{currentCalling.number.toString().padStart(3, '0')}</span>
+                <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Current Action</p>
+                <span className="font-bold text-slate-800">Serving #{currentCalling.number.toString().padStart(3, '0')}</span>
                 <span className="mx-2 text-slate-300">|</span>
                 <span className="text-xs font-medium text-slate-500">Counter {currentCalling.assignedCounter}</span>
               </div>
@@ -249,7 +244,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
       {!isCalling && !isServed && !isSkipped && (
         <div className="bg-white/50 border border-dashed border-primary/30 p-4 rounded-xl text-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center justify-center gap-2">
           <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
-          Live Tracking Enabled
+          Live Branch Sync Active
         </div>
       )}
     </div>
