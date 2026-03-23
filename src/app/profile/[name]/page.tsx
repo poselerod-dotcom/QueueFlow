@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -20,7 +21,7 @@ import {
   ExternalLink,
   MessageSquare
 } from "lucide-react";
-import Link from 'next/link';
+import { useRouter as useNextRouter } from 'next/navigation';
 import { 
   BarChart, 
   Bar, 
@@ -37,7 +38,7 @@ export default function ProfilePage() {
   const params = useParams();
   const router = useRouter();
   const name = decodeURIComponent(params.name as string);
-  const { queue, staff } = useQueue();
+  const { queue, staff, avgServiceTime } = useQueue();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -47,8 +48,16 @@ export default function ProfilePage() {
   const isStaff = name !== 'Admin';
   
   const myHistory = useMemo(() => {
-    return queue.filter(q => q.assignedStaff === name && (q.status === 'served' || q.status === 'calling')).reverse();
-  }, [queue, name]);
+    if (!isStaff) {
+      // For Admin profile view, show the entire branch history
+      return queue.filter(q => q.status === 'served' || q.status === 'calling').reverse();
+    }
+    // For Staff profile view, show only transactions assigned to them (case-insensitive)
+    return queue.filter(q => 
+      q.assignedStaff?.toLowerCase() === name.toLowerCase() && 
+      (q.status === 'served' || q.status === 'calling')
+    ).reverse();
+  }, [queue, name, isStaff]);
 
   const stats = useMemo(() => {
     if (!isStaff) {
@@ -56,13 +65,16 @@ export default function ProfilePage() {
         totalServed: queue.filter(q => q.status === 'served').length,
         priorityHandled: queue.filter(q => q.serviceType === 'Priority' && q.status === 'served').length,
         systemEfficiency: 94,
-        role: 'System Administrator'
+        role: 'System Administrator',
+        avgServiceTime: `${avgServiceTime}m`
       };
     }
 
-    const myServed = queue.filter(q => q.assignedStaff === name && q.status === 'served');
+    const myServed = queue.filter(q => 
+      q.assignedStaff?.toLowerCase() === name.toLowerCase() && 
+      q.status === 'served'
+    );
     
-    // Calculate average duration
     let avgMins = 0;
     if (myServed.length > 0) {
       const totalDiff = myServed.reduce((acc, q) => {
@@ -80,13 +92,13 @@ export default function ProfilePage() {
       role: 'Service Officer',
       lastActive: new Date().toLocaleDateString()
     };
-  }, [queue, name, isStaff]);
+  }, [queue, name, isStaff, avgServiceTime]);
 
   const activityData = [
-    { name: 'Mon', served: 12 },
-    { name: 'Tue', served: 19 },
-    { name: 'Wed', served: 15 },
-    { name: 'Thu', served: 22 },
+    { name: 'Mon', served: Math.round(stats.totalServed * 0.4) },
+    { name: 'Tue', served: Math.round(stats.totalServed * 0.6) },
+    { name: 'Wed', served: Math.round(stats.totalServed * 0.5) },
+    { name: 'Thu', served: Math.round(stats.totalServed * 0.8) },
     { name: 'Fri', served: stats.totalServed },
   ];
 
@@ -110,13 +122,12 @@ export default function ProfilePage() {
       <div className="max-w-6xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
           <Button variant="ghost" onClick={() => router.back()} className="rounded-xl font-bold">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
           </Button>
           {!isStaff && <Badge className="bg-primary px-4 py-1 text-xs">ROOT AUTHORITY</Badge>}
         </div>
 
         <div className="grid lg:grid-cols-4 gap-8">
-          {/* Sidebar / User Info */}
           <Card className="border-none shadow-xl overflow-hidden bg-white h-fit col-span-1">
             <div className={`h-24 ${isStaff ? 'bg-primary' : 'bg-slate-900'}`} />
             <CardContent className="pt-0 -mt-12 text-center pb-8">
@@ -131,7 +142,7 @@ export default function ProfilePage() {
               <div className="mt-8 space-y-3">
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                   <span className="text-xs font-bold text-slate-500 uppercase">Avg Time</span>
-                  <span className="text-sm font-bold text-primary">{stats.avgServiceTime || 'N/A'}</span>
+                  <span className="text-sm font-bold text-primary">{stats.avgServiceTime}</span>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                   <span className="text-xs font-bold text-slate-500 uppercase">Satisfaction</span>
@@ -141,7 +152,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Main Stats and History */}
           <div className="lg:col-span-3 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="border-none shadow-md bg-white">
@@ -166,7 +176,7 @@ export default function ProfilePage() {
                 <CardContent className="p-6">
                   <div className="flex items-center gap-3 text-primary mb-2">
                     <Award size={20} />
-                    <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Elite Grade</span>
+                    <span className="text-xs font-bold uppercase tracking-widest text-slate-400">System Grade</span>
                   </div>
                   <p className="text-3xl font-black font-headline text-white">A+</p>
                 </CardContent>
@@ -177,9 +187,9 @@ export default function ProfilePage() {
               <CardHeader className="bg-slate-50 border-b flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-lg font-headline flex items-center gap-2">
-                    <Calendar size={18} className="text-primary" /> Service Log & Optimization History
+                    <Calendar size={18} className="text-primary" /> {isStaff ? `${name}'s Service History` : 'Global Transaction Log'}
                   </CardTitle>
-                  <CardDescription>Detailed record of transaction reasons and timing</CardDescription>
+                  <CardDescription>Detailed audit of all desk activities and service durations</CardDescription>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
@@ -189,6 +199,7 @@ export default function ProfilePage() {
                       <TableRow>
                         <TableHead className="w-[80px]">Case #</TableHead>
                         <TableHead>Customer</TableHead>
+                        {!isStaff && <TableHead>Officer</TableHead>}
                         <TableHead>Reason / Need</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead>Duration</TableHead>
@@ -198,7 +209,7 @@ export default function ProfilePage() {
                     <TableBody>
                       {myHistory.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={6} className="h-32 text-center text-slate-400 font-medium">
+                          <TableCell colSpan={isStaff ? 6 : 7} className="h-32 text-center text-slate-400 font-medium">
                             No service history available yet.
                           </TableCell>
                         </TableRow>
@@ -207,17 +218,20 @@ export default function ProfilePage() {
                           <TableRow key={item.id} className="hover:bg-slate-50 transition-colors">
                             <TableCell className="font-black text-primary">#{item.number.toString().padStart(3, '0')}</TableCell>
                             <TableCell className="font-bold text-slate-900">{item.name}</TableCell>
+                            {!isStaff && <TableCell className="text-xs font-bold">{item.assignedStaff || '---'}</TableCell>}
                             <TableCell>
                               <div className="flex items-start gap-2 max-w-[200px]">
                                 <MessageSquare size={12} className="mt-1 text-slate-400 shrink-0" />
-                                <span className="text-xs text-slate-600 italic line-clamp-2">{item.situation || "---"}</span>
+                                <span className="text-xs text-slate-600 italic line-clamp-2">{item.situation || "Standard banking visit"}</span>
                               </div>
                             </TableCell>
                             <TableCell>
                               {item.serviceType === 'Priority' ? (
                                 <Badge className="bg-orange-500 text-[10px] h-5">Priority</Badge>
+                              ) : item.serviceType === 'Corporate' ? (
+                                <Badge className="bg-blue-600 text-[10px] h-5">Corporate</Badge>
                               ) : (
-                                <Badge variant="outline" className="text-[10px] h-5">{item.serviceType}</Badge>
+                                <Badge variant="outline" className="text-[10px] h-5">General</Badge>
                               )}
                             </TableCell>
                             <TableCell>
@@ -225,7 +239,7 @@ export default function ProfilePage() {
                                 <Timer size={10} /> {calculateDuration(item.calledAt, item.servedAt)}
                               </span>
                             </TableCell>
-                            <TableCell className="text-right text-[10px] text-slate-500 font-medium">
+                            <TableCell className="text-right text-[10px] text-slate-500 font-medium whitespace-nowrap">
                               {formatTime(item.calledAt)} - {formatTime(item.servedAt)}
                             </TableCell>
                           </TableRow>
@@ -239,7 +253,7 @@ export default function ProfilePage() {
 
             <div className="h-[250px] w-full bg-white p-6 rounded-2xl shadow-md">
               <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 mb-6 flex items-center gap-2">
-                <TrendingUp size={16} /> Weekly Productivity
+                <TrendingUp size={16} /> Volume Analytics
               </h3>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={activityData}>
