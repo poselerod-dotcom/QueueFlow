@@ -40,7 +40,8 @@ type QueueContextType = {
   acknowledgeCall: (id: string) => void;
   currentCalling: QueueItem | null;
   getQueuePosition: (id: string) => number;
-  updateStaffStatus: (staff: StaffMember) => void;
+  updateStaffStatus: (staff: StaffMember) => boolean; // Returns true if successful
+  logoutStaff: (id: string) => void;
 };
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
@@ -106,10 +107,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const callNext = (staffName: string, counter: string) => {
-    // 1. Try to find someone who specifically requested this counter
     const preferredMatch = queue.find(q => q.status === 'waiting' && q.preferredCounter === counter);
-    
-    // 2. Otherwise, look for priority, then the next standard person
     const priorityWaiting = queue.find(q => q.status === 'waiting' && q.serviceType === 'Priority');
     const nextWaiting = preferredMatch || priorityWaiting || queue.find(q => q.status === 'waiting');
 
@@ -155,6 +153,17 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
+    const deskOccupied = staff.find(s => s.counter === newStaff.counter && s.status === 'online' && s.id !== newStaff.id);
+    
+    if (deskOccupied && newStaff.status === 'online') {
+      toast({ 
+        variant: "destructive", 
+        title: "Desk Occupied", 
+        description: `Desk ${newStaff.counter} is already being used by ${deskOccupied.name}.` 
+      });
+      return false;
+    }
+
     setStaff(prev => {
       const existing = prev.find(s => s.id === newStaff.id);
       if (existing) {
@@ -162,6 +171,11 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return [...prev, newStaff];
     });
+    return true;
+  };
+
+  const logoutStaff = (id: string) => {
+    setStaff(prev => prev.map(s => s.id === id ? { ...s, status: 'offline' } : s));
   };
 
   const currentCalling = queue.find(q => q.status === 'calling') || null;
@@ -185,7 +199,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       acknowledgeCall,
       currentCalling,
       getQueuePosition,
-      updateStaffStatus
+      updateStaffStatus,
+      logoutStaff
     }}>
       {children}
     </QueueContext.Provider>

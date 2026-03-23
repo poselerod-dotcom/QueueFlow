@@ -42,26 +42,48 @@ export const StaffDashboard: React.FC = () => {
     skipCurrent, 
     recallCurrent, 
     markServed,
-    updateStaffStatus
+    updateStaffStatus,
+    logoutStaff
   } = useQueue();
   
   const [staffName, setStaffName] = useState('');
   const [counter, setCounter] = useState('');
+  const [staffId, setStaffId] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    // Try to restore session
+    const savedId = localStorage.getItem('active-staff-id');
+    if (savedId) setStaffId(savedId);
+  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!staffName || !counter) return;
-    setIsLoggedIn(true);
-    updateStaffStatus({
-      id: Math.random().toString(36).substr(2, 9),
+    
+    const newId = staffId || Math.random().toString(36).substr(2, 9);
+    const success = updateStaffStatus({
+      id: newId,
       name: staffName,
       counter: counter,
       status: 'online'
     });
+
+    if (success) {
+      setStaffId(newId);
+      setIsLoggedIn(true);
+      localStorage.setItem('active-staff-id', newId);
+    }
+  };
+
+  const handleLogout = () => {
+    if (staffId) {
+      logoutStaff(staffId);
+      setIsLoggedIn(false);
+      localStorage.removeItem('active-staff-id');
+    }
   };
 
   if (!mounted) return null;
@@ -117,7 +139,7 @@ export const StaffDashboard: React.FC = () => {
               <CardTitle className="text-3xl font-headline">Counter {counter}</CardTitle>
               <CardDescription className="text-primary-foreground/80">Officer: {staffName}</CardDescription>
             </div>
-            <Button variant="ghost" size="icon" onClick={() => setIsLoggedIn(false)} className="text-white hover:bg-white/10">
+            <Button variant="ghost" size="icon" onClick={handleLogout} className="text-white hover:bg-white/10">
               <LogOut size={20} />
             </Button>
           </CardHeader>
