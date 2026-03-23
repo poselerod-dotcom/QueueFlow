@@ -23,7 +23,8 @@ import {
   UserCheck,
   Coffee,
   QrCode,
-  ExternalLink
+  ExternalLink,
+  Utensils
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,7 @@ export default function AdminPage() {
 
   const activeStaff = staff.filter(s => s.status !== 'offline');
   const onlineStaffCount = staff.filter(s => s.status === 'online').length;
-  const breakStaffCount = staff.filter(s => s.status === 'break').length;
+  const breakStaffCount = staff.filter(s => s.status === 'break' || s.status === 'lunch').length;
   
   const items = [...queue].reverse();
   const priorityWaiting = queue.filter(q => q.serviceType === 'Priority' && q.status === 'waiting').length;
@@ -167,7 +168,7 @@ export default function AdminPage() {
                 </div>
                 <div className="flex gap-1">
                   <Badge variant="outline" className="text-green-600 border-green-200">{onlineStaffCount} On Duty</Badge>
-                  {breakStaffCount > 0 && <Badge variant="outline" className="text-slate-500 border-slate-200">{breakStaffCount} Break</Badge>}
+                  {breakStaffCount > 0 && <Badge variant="outline" className="text-slate-500 border-slate-200">{breakStaffCount} Break/Lunch</Badge>}
                 </div>
               </div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Counters</p>
@@ -282,24 +283,24 @@ export default function AdminPage() {
                   <p className="text-xs text-slate-500 italic text-center py-4">No staff currently online.</p>
                 ) : (
                   activeStaff.map(s => {
-                    // STRICTER BUSY CHECK: Only busy if the staff s.name is the one in 'calling' state
                     const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name && q.assignedCounter === s.counter);
                     const isOnBreak = s.status === 'break';
+                    const isOnLunch = s.status === 'lunch';
                     return (
                       <Link key={s.id} href={`/profile/${s.name}`} className={cn(
                         "flex items-center justify-between p-3 rounded-xl border transition-all group",
-                        isOnBreak ? "bg-slate-800/50 border-slate-700 opacity-70" :
+                        isOnBreak || isOnLunch ? "bg-slate-800/50 border-slate-700 opacity-70" :
                         isServing ? "bg-primary/5 border-primary/30" : 
                         "bg-slate-800 border-slate-700 hover:border-primary"
                       )}>
                         <div className="flex items-center gap-3">
                           <div className={cn(
                             "w-8 h-8 rounded-full flex items-center justify-center transition-colors",
-                            isOnBreak ? "bg-slate-700 text-slate-400" :
+                            isOnBreak || isOnLunch ? "bg-slate-700 text-slate-400" :
                             isServing ? "bg-primary text-white" : 
                             "bg-primary/20 text-primary group-hover:bg-primary group-hover:text-white"
                           )}>
-                            {isOnBreak ? <Coffee size={14} /> : isServing ? <Activity size={14} /> : <MonitorCheck size={14} />}
+                            {isOnLunch ? <Utensils size={14} /> : isOnBreak ? <Coffee size={14} /> : isServing ? <Activity size={14} /> : <MonitorCheck size={14} />}
                           </div>
                           <div>
                             <p className="text-sm font-bold">{s.name}</p>
@@ -307,10 +308,10 @@ export default function AdminPage() {
                               Desk {s.counter} 
                               <span className={cn(
                                 "w-1.5 h-1.5 rounded-full",
-                                isOnBreak ? "bg-slate-500" : isServing ? "bg-orange-400 animate-pulse" : "bg-green-400"
+                                isOnBreak || isOnLunch ? "bg-slate-500" : isServing ? "bg-orange-400 animate-pulse" : "bg-green-400"
                               )} />
-                              <span className="text-[8px] opacity-70">
-                                {isOnBreak ? 'ON BREAK' : isServing ? 'BUSY' : 'AVAILABLE'}
+                              <span className="text-[8px] opacity-70 uppercase">
+                                {isOnLunch ? 'LUNCH' : isOnBreak ? 'ON BREAK' : isServing ? 'BUSY' : 'AVAILABLE'}
                               </span>
                             </p>
                           </div>

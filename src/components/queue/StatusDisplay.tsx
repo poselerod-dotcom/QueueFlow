@@ -5,7 +5,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2, Coffee, Timer, AlertTriangle } from "lucide-react";
+import { Clock, Users, ArrowRight, Bell, Sparkles, User, MapPin, MonitorCheck, CheckCircle2, Home, Volume2, Coffee, Timer, AlertTriangle, Utensils } from "lucide-react";
 import { useQueue } from '@/lib/queue-context';
 import { Progress } from "@/components/ui/progress";
 import { useToast } from '@/hooks/use-toast';
@@ -15,7 +15,7 @@ import Link from 'next/link';
 const CALL_TIMEOUT_SECONDS = 180; // 3 Minutes
 
 export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) => {
-  const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall, avgServiceTime } = useQueue();
+  const { queue, staff, getQueuePosition, currentCalling, acknowledgeCall, avgServiceTime, isAllStaffOnBreak } = useQueue();
   const [mounted, setMounted] = useState(false);
   const { toast } = useToast();
   const [hasNotifiedCall, setHasNotifiedCall] = useState(false);
@@ -73,12 +73,10 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   const isSkipped = customer.status === 'skipped';
   const isAcknowledged = customer.acknowledged;
   
-  const estTime = position > 0 ? position * avgServiceTime : 0;
+  const breakPenalty = isAllStaffOnBreak ? 15 : 0;
+  const estTime = position > 0 ? (position * avgServiceTime) + breakPenalty : 0;
 
-  // Calculate elapsed time for the call
   const elapsed = isCalling && customer.calledAt ? Math.floor((now.getTime() - customer.calledAt.getTime()) / 1000) : 0;
-  
-  // FEATURE: SHUTDOWN TIMER TO 1 MINUTE (60s) IF ACKNOWLEDGED
   const initialTimeLimit = isAcknowledged ? 60 : CALL_TIMEOUT_SECONDS;
   const remaining = Math.max(0, initialTimeLimit - elapsed);
   const isTimeout = remaining === 0;
@@ -111,6 +109,18 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
         <div className="bg-orange-500 text-white p-3 rounded-xl flex items-center gap-3 shadow-lg animate-in fade-in slide-in-from-top-2">
           <MapPin size={20} className="shrink-0" />
           <p className="text-sm font-bold">You are next in line. Please move towards the desks.</p>
+        </div>
+      )}
+
+      {isAllStaffOnBreak && !isCalling && !isServed && !isSkipped && (
+        <div className="bg-white border-2 border-orange-200 p-4 rounded-2xl shadow-xl flex items-start gap-3">
+          <div className="bg-orange-500 text-white p-2 rounded-xl">
+            <Utensils size={18} />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-black text-slate-900 uppercase">Staff on Break</p>
+            <p className="text-xs text-slate-500 font-medium">Estimated wait includes a 15-minute break penalty.</p>
+          </div>
         </div>
       )}
 
@@ -206,7 +216,8 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                   <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter">Est. Wait</p>
                   <div className="flex flex-col items-center">
                     <p className="text-3xl font-headline font-bold text-primary">{estTime}m</p>
-                    <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter mt-1">Smart Estimate</p>
+                    {isAllStaffOnBreak && <p className="text-[8px] font-bold text-orange-600 uppercase tracking-tighter mt-1">+15m Break</p>}
+                    {!isAllStaffOnBreak && <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter mt-1">Smart Estimate</p>}
                   </div>
                 </div>
               </div>
@@ -222,7 +233,6 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                 <div className="grid grid-cols-3 gap-2">
                   {desks.map((deskId) => {
                     const officer = staff.find(s => s.counter === deskId && s.status !== 'offline');
-                    // STRICTER BUSY CHECK: Only busy if the ACTIVE online officer has a 'calling' ticket
                     const activeClient = queue.find(q => 
                       q.status === 'calling' && 
                       q.assignedCounter === deskId && 
@@ -230,7 +240,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                     );
                     
                     const isStaffOnline = !!officer && officer.status === 'online';
-                    const isStaffOnBreak = !!officer && officer.status === 'break';
+                    const isStaffOnBreak = !!officer && (officer.status === 'break' || officer.status === 'lunch');
                     const isBusy = !!activeClient;
                     const isAssignedToMe = customer.assignedCounter === deskId && isCalling;
                     
@@ -244,7 +254,7 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                             : !officer
                               ? "bg-slate-50 border-slate-100 opacity-40"
                               : isStaffOnBreak
-                                ? "bg-slate-200 border-slate-300"
+                                ? (officer.status === 'lunch' ? "bg-indigo-50 border-indigo-100" : "bg-slate-200 border-slate-300")
                                 : isBusy 
                                   ? "bg-orange-50 border-orange-100" 
                                   : "bg-white border-slate-100 shadow-sm"
@@ -256,10 +266,10 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                           <div className="flex items-center gap-1">
                             <div className={cn(
                               "w-1.5 h-1.5 rounded-full",
-                              !officer ? "bg-slate-300" : isStaffOnBreak ? "bg-slate-500" : isBusy ? "bg-orange-500" : "bg-green-500"
+                              !officer ? "bg-slate-300" : isStaffOnBreak ? (officer.status === 'lunch' ? "bg-indigo-500" : "bg-slate-500") : isBusy ? "bg-orange-500" : "bg-green-500"
                             )} />
-                            <span className={cn("text-[7px] font-black uppercase", isAssignedToMe ? "text-white" : !officer ? "text-slate-400" : isStaffOnBreak ? "text-slate-600" : isBusy ? "text-orange-600" : "text-green-600")}>
-                              {!officer ? 'OFF' : isStaffOnBreak ? 'BREAK' : isBusy ? 'BUSY' : 'FREE'}
+                            <span className={cn("text-[7px] font-black uppercase", isAssignedToMe ? "text-white" : !officer ? "text-slate-400" : isStaffOnBreak ? (officer.status === 'lunch' ? "text-indigo-600" : "text-slate-600") : isBusy ? "text-orange-600" : "text-green-600")}>
+                              {!officer ? 'OFF' : isStaffOnBreak ? officer.status.toUpperCase() : isBusy ? 'BUSY' : 'FREE'}
                             </span>
                           </div>
                         </div>

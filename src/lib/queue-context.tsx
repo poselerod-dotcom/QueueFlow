@@ -51,7 +51,7 @@ export type StaffMember = {
   id: string;
   name: string;
   counter: string;
-  status: 'online' | 'offline' | 'break';
+  status: 'online' | 'offline' | 'break' | 'lunch';
   updatedAt?: Date;
 };
 
@@ -60,7 +60,7 @@ type QueueContextType = {
   staff: StaffMember[];
   userRole: UserRole;
   setUserRole: (role: UserRole) => void;
-  addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => Promise<QueueItem>;
+  addToQueue: (name: string, serviceType?: ServiceType, situation?: string, preferredCounter?: string) => Promise<QueueItem | null>;
   callNext: (staffName: string, counter: string) => void;
   skipCurrent: (id: string) => void;
   recallCurrent: (id: string) => void;
@@ -73,6 +73,8 @@ type QueueContextType = {
   avgServiceTime: number; 
   trafficLevel: 'Quiet' | 'Moderate' | 'Busy';
   isInitialLoading: boolean;
+  isBranchOpen: boolean;
+  isAllStaffOnBreak: boolean;
 };
 
 const QueueContext = createContext<QueueContextType | undefined>(undefined);
@@ -82,7 +84,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const auth = useAuth();
   const { user } = useUser();
   
-  // Initialize role immediately from session storage to avoid flickers
   const [userRole, setUserRoleState] = useState<UserRole>(() => {
     if (typeof window !== 'undefined') {
       return (sessionStorage.getItem('queue-flow-role') as UserRole) || 'none';
@@ -92,14 +93,12 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   
   const [now, setNow] = useState(new Date());
 
-  // Heartbeat timer for staleness check
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 5000);
     return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
-    // Auto-sign in anonymously for access control basics
     if (!user) {
       initiateAnonymousSignIn(auth);
     }
@@ -110,7 +109,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     sessionStorage.setItem('queue-flow-role', role);
   };
 
-  // --- Real-time Listeners ---
   const queueQuery = useMemoFirebase(() => {
     return query(collection(db, 'queueItems'), orderBy('joinedAt', 'asc'));
   }, [db]);
@@ -123,7 +121,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const isInitialLoading = isQueueLoading || isStaffLoading;
 
-  // --- Process Firestore Timestamps ---
   const queue = useMemo(() => {
     if (!rawQueue) return [];
     return rawQueue.map(item => ({
@@ -136,8 +133,6 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const staff = useMemo(() => {
     if (!rawStaff) return [];
-    
-    // Increased staleness threshold to 1 minute for better stability
     const STALE_THRESHOLD_MS = 60000; 
 
     return rawStaff
@@ -148,11 +143,13 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .filter(member => {
         if (member.status === 'offline') return false;
         if (!member.updatedAt) return false;
-        
         const isStale = (now.getTime() - member.updatedAt.getTime()) > STALE_THRESHOLD_MS;
         return !isStale;
       }) as StaffMember[];
   }, [rawStaff, now]);
+
+  const isBranchOpen = staff.some(s => s.status !== 'offline');
+  const isAllStaffOnBreak = isBranchOpen && staff.every(s => s.status === 'break' || s.status === 'lunch');
 
   const avgServiceTime = useMemo(() => {
     const servedItems = queue.filter(q => q.status === 'served' && q.calledAt && q.servedAt);
@@ -172,6 +169,11 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [queue]);
 
   const addToQueue = async (name: string, serviceType: ServiceType = 'General', situation?: string, preferredCounter?: string) => {
+    if (!isBranchOpen) {
+      toast({ variant: 'destructive', title: "Branch Closed", description: "No service desks are currently available. Please visit during business hours." });
+      return null;
+    }
+
     const latestTicket = queue.length > 0 ? Math.max(...queue.map(q => q.number)) : 0;
     const nextNum = latestTicket + 1;
 
@@ -289,7 +291,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <QueueContext.Provider value={{ 
       queue, staff, userRole, setUserRole, addToQueue, callNext, skipCurrent, recallCurrent, markServed, 
       acknowledgeCall, currentCalling, getQueuePosition, updateStaffStatus, logoutStaff,
-      avgServiceTime, trafficLevel, isInitialLoading
+      avgServiceTime, trafficLevel, isInitialLoading, isBranchOpen, isAllStaffOnBreak
     }}>
       {children}
     </QueueContext.Provider>

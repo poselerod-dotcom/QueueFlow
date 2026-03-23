@@ -30,7 +30,7 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "counter": { "type": "string" },
-        "status": { "type": "string", "enum": ["online", "offline", "break"] },
+        "status": { "type": "string", "enum": ["online", "offline", "break", "lunch"] },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "counter", "status"]

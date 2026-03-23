@@ -26,7 +26,8 @@ import {
   Coffee,
   RotateCcw,
   Timer,
-  Loader2
+  Loader2,
+  Utensils
 } from "lucide-react";
 import {
   Table,
@@ -125,10 +126,10 @@ export const StaffDashboard: React.FC = () => {
     }
   };
 
-  const toggleBreak = () => {
+  const toggleStatus = (status: 'online' | 'break' | 'lunch') => {
     if (!staffId) return;
     const currentStatus = me?.status || 'online';
-    const newStatus = currentStatus === 'break' ? 'online' : 'break';
+    const newStatus = currentStatus === status ? 'online' : status;
     
     updateStaffStatus({
       id: staffId,
@@ -173,6 +174,8 @@ export const StaffDashboard: React.FC = () => {
 
   const myCurrentClient = queue.find(q => q.status === 'calling' && q.assignedCounter === counter && q.assignedStaff === staffName);
   const isOnBreak = me?.status === 'break';
+  const isOnLunch = me?.status === 'lunch';
+  const isInactive = isOnBreak || isOnLunch;
   
   const getElapsedSeconds = (calledAt?: Date) => {
     if (!calledAt) return 0;
@@ -180,8 +183,6 @@ export const StaffDashboard: React.FC = () => {
   };
 
   const elapsed = myCurrentClient ? getElapsedSeconds(myCurrentClient.calledAt) : 0;
-  
-  // FEATURE: SHUTDOWN TIMER TO 1 MINUTE (60s) IF ACKNOWLEDGED
   const initialTimeLimit = myCurrentClient?.acknowledged ? 60 : CALL_TIMEOUT_SECONDS;
   const remaining = Math.max(0, initialTimeLimit - elapsed);
   const isTimeout = remaining === 0;
@@ -204,7 +205,7 @@ export const StaffDashboard: React.FC = () => {
       <div className="lg:col-span-2 space-y-6">
         <Card className={cn(
           "border-none shadow-lg text-white transition-all duration-500",
-          isOnBreak ? "bg-slate-700" : isTimeout ? "bg-destructive" : "bg-gradient-to-br from-primary to-primary/80"
+          isOnLunch ? "bg-indigo-700" : isOnBreak ? "bg-slate-700" : isTimeout ? "bg-destructive" : "bg-gradient-to-br from-primary to-primary/80"
         )}>
           <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -212,9 +213,10 @@ export const StaffDashboard: React.FC = () => {
                 <CardTitle className="text-3xl font-headline">Counter {counter}</CardTitle>
                 <CardDescription className="text-white/80">Officer {staffName}</CardDescription>
               </div>
-              {isOnBreak && (
-                <Badge variant="outline" className="bg-white/10 border-white text-white animate-pulse">
-                  <Coffee size={12} className="mr-1.5" /> ON BREAK
+              {isInactive && (
+                <Badge variant="outline" className="bg-white/10 border-white text-white animate-pulse uppercase">
+                  {isOnLunch ? <Utensils size={12} className="mr-1.5" /> : <Coffee size={12} className="mr-1.5" />}
+                  ON {me?.status}
                 </Badge>
               )}
             </div>
@@ -222,11 +224,20 @@ export const StaffDashboard: React.FC = () => {
               <Button 
                 variant="outline" 
                 size="sm" 
-                onClick={toggleBreak} 
+                onClick={() => toggleStatus('break')} 
                 disabled={!!myCurrentClient}
                 className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-xl h-9"
               >
                 {isOnBreak ? <><RotateCcw size={16} className="mr-2" /> Resume</> : <>< Coffee size={16} className="mr-2" /> Take Break</>}
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => toggleStatus('lunch')} 
+                disabled={!!myCurrentClient}
+                className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-xl h-9"
+              >
+                {isOnLunch ? <><RotateCcw size={16} className="mr-2" /> Resume</> : <><Utensils size={16} className="mr-2" /> Take Lunch</>}
               </Button>
               <Button 
                 variant="outline" 
@@ -242,7 +253,7 @@ export const StaffDashboard: React.FC = () => {
             <div className="flex flex-col md:flex-row items-center gap-8 py-4">
               <div className={cn(
                 "rounded-2xl p-8 text-center min-w-[200px] border relative transition-all",
-                isOnBreak ? "bg-slate-800/50 border-white/10 opacity-50" : "bg-white/20 backdrop-blur-md border-white/30"
+                isInactive ? "bg-slate-800/50 border-white/10 opacity-50" : "bg-white/20 backdrop-blur-md border-white/30"
               )}>
                 {myCurrentClient?.acknowledged && (
                   <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
@@ -268,7 +279,7 @@ export const StaffDashboard: React.FC = () => {
                 )}
                 
                 <div className="mt-2 flex flex-col items-center gap-1">
-                  <p className="font-medium opacity-90">{myCurrentClient ? myCurrentClient.name : isOnBreak ? 'Desk is on break' : 'Waiting for call...'}</p>
+                  <p className="font-medium opacity-90">{myCurrentClient ? myCurrentClient.name : isInactive ? `Desk is on ${me?.status}` : 'Waiting for call...'}</p>
                 </div>
               </div>
 
@@ -284,22 +295,22 @@ export const StaffDashboard: React.FC = () => {
                 ) : (
                   <Button 
                     size="lg" 
-                    disabled={isOnBreak}
+                    disabled={isInactive}
                     onClick={() => callNext(staffName, counter)}
                     className={cn(
                       "h-20 text-xl font-bold rounded-xl shadow-xl transition-all active:scale-95",
-                      isOnBreak ? "bg-slate-600 text-slate-400 cursor-not-allowed" : "bg-white text-primary hover:bg-white/90"
+                      isInactive ? "bg-slate-600 text-slate-400 cursor-not-allowed" : "bg-white text-primary hover:bg-white/90"
                     )}
                   >
-                    {isOnBreak ? <Coffee className="mr-2" /> : <Play className="mr-2 fill-current" />}
-                    {isOnBreak ? "Desk on Break" : "Call Next"}
+                    {isInactive ? (isOnLunch ? <Utensils className="mr-2" /> : <Coffee className="mr-2" />) : <Play className="mr-2 fill-current" />}
+                    {isInactive ? `Desk on ${me?.status}` : "Call Next"}
                   </Button>
                 )}
                 
                 <div className="grid grid-cols-2 gap-3">
                   <Button 
                     variant="outline" 
-                    disabled={!myCurrentClient || isOnBreak} 
+                    disabled={!myCurrentClient || isInactive} 
                     onClick={() => myCurrentClient && skipCurrent(myCurrentClient.id)} 
                     className={cn(
                       "border-white/30 text-white h-12 rounded-xl font-bold transition-all",
@@ -308,7 +319,7 @@ export const StaffDashboard: React.FC = () => {
                   >
                     <SkipForward size={16} className="mr-2" /> Skip {isTimeout && "(Timeout)"}
                   </Button>
-                  <Button variant="outline" disabled={!myCurrentClient || isOnBreak} onClick={() => myCurrentClient && recallCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
+                  <Button variant="outline" disabled={!myCurrentClient || isInactive} onClick={() => myCurrentClient && recallCurrent(myCurrentClient.id)} className="bg-white/10 hover:bg-white/20 border-white/30 text-white h-12 rounded-xl">
                     <RefreshCcw size={16} className="mr-2" /> Recall
                   </Button>
                 </div>
