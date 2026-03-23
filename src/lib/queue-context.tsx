@@ -153,24 +153,25 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateStaffStatus = (newStaff: StaffMember) => {
-    const deskOccupied = staff.find(s => s.counter === newStaff.counter && s.status === 'online' && s.id !== newStaff.id);
-    
-    if (deskOccupied && newStaff.status === 'online') {
-      toast({ 
-        variant: "destructive", 
-        title: "Desk Occupied", 
-        description: `Desk ${newStaff.counter} is already being used by ${deskOccupied.name}.` 
+    // If going online, deactivate any other sessions for this specific counter
+    if (newStaff.status === 'online') {
+      setStaff(prev => {
+        const filtered = prev.map(s => 
+          (s.counter === newStaff.counter && s.id !== newStaff.id) 
+            ? { ...s, status: 'offline' } 
+            : s
+        );
+        
+        const existing = filtered.find(s => s.id === newStaff.id);
+        if (existing) {
+          return filtered.map(s => s.id === newStaff.id ? newStaff : s);
+        }
+        return [...filtered, newStaff];
       });
-      return false;
+      return true;
     }
 
-    setStaff(prev => {
-      const existing = prev.find(s => s.id === newStaff.id);
-      if (existing) {
-        return prev.map(s => s.id === newStaff.id ? newStaff : s);
-      }
-      return [...prev, newStaff];
-    });
+    setStaff(prev => prev.map(s => s.id === newStaff.id ? newStaff : s));
     return true;
   };
 

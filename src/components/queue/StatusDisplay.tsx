@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,15 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
   
   const customer = queue.find(q => q.id === customerId);
   const position = getQueuePosition(customerId);
+
+  // Unique active staff by counter to prevent duplicates in UI
+  const uniqueActiveStaff = useMemo(() => {
+    const activeMap = new Map();
+    staff.filter(s => s.status === 'online').forEach(s => {
+      activeMap.set(s.counter, s);
+    });
+    return Array.from(activeMap.values()).sort((a, b) => parseInt(a.counter) - parseInt(b.counter));
+  }, [staff]);
 
   useEffect(() => {
     setMounted(true);
@@ -173,13 +182,13 @@ export const StatusDisplay: React.FC<{ customerId: string }> = ({ customerId }) 
                 </div>
                 <ScrollArea className="w-full whitespace-nowrap pb-2">
                   <div className="flex gap-2">
-                    {staff.filter(s => s.status === 'online').map((s) => {
+                    {uniqueActiveStaff.map((s) => {
                       const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
                       const isAssignedToMe = customer.assignedCounter === s.counter && isCalling;
                       
                       return (
                         <div
-                          key={s.id}
+                          key={s.counter}
                           className={cn(
                             "flex flex-col items-center justify-center p-3 rounded-xl border transition-all min-w-[80px]",
                             isAssignedToMe 

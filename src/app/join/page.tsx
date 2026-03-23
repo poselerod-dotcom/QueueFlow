@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueue, ServiceType } from '@/lib/queue-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck, MapPin } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,14 @@ export default function JoinPage() {
   const { addToQueue, staff, queue } = useQueue();
   const router = useRouter();
 
-  const activeStaff = staff.filter(s => s.status === 'online');
+  // Unique active staff by counter to prevent duplicates in UI
+  const uniqueActiveStaff = useMemo(() => {
+    const activeMap = new Map();
+    staff.filter(s => s.status === 'online').forEach(s => {
+      activeMap.set(s.counter, s);
+    });
+    return Array.from(activeMap.values()).sort((a, b) => parseInt(a.counter) - parseInt(b.counter));
+  }, [staff]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,19 +109,19 @@ export default function JoinPage() {
                 <Label className="text-slate-700 font-bold flex items-center justify-between">
                   Target a Counter (Optional)
                   <Badge variant="outline" className="text-[10px] text-green-600 border-green-200">
-                    <MonitorCheck size={10} className="mr-1" /> {activeStaff.length} Online
+                    <MonitorCheck size={10} className="mr-1" /> {uniqueActiveStaff.length} Online
                   </Badge>
                 </Label>
                 <ScrollArea className="w-full whitespace-nowrap pb-2">
                   <div className="flex gap-2">
-                    {activeStaff.length === 0 ? (
+                    {uniqueActiveStaff.length === 0 ? (
                       <p className="text-xs text-muted-foreground italic p-2">No counters currently active.</p>
                     ) : (
-                      activeStaff.map((s) => {
+                      uniqueActiveStaff.map((s) => {
                         const isBusy = queue.some(q => q.status === 'calling' && q.assignedCounter === s.counter);
                         return (
                           <button
-                            key={s.id}
+                            key={s.counter}
                             type="button"
                             onClick={() => setPreferredCounter(preferredCounter === s.counter ? '' : s.counter)}
                             className={cn(
