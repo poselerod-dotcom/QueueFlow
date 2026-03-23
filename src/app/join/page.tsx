@@ -8,16 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare } from "lucide-react";
+import { CheckCircle2, QrCode, ArrowLeft, Accessibility, Building2, User, MessageSquare, MonitorCheck } from "lucide-react";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 export default function JoinPage() {
   const [name, setName] = useState('');
   const [situation, setSituation] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType>('General');
-  const { addToQueue } = useQueue();
+  const { addToQueue, staff } = useQueue();
   const router = useRouter();
+
+  const activeStaff = staff.filter(s => s.status === 'online');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,12 +43,24 @@ export default function JoinPage() {
         </Link>
         <Card className="border-none shadow-2xl rounded-2xl overflow-hidden">
           <div className="h-2 bg-primary w-full" />
-          <CardHeader className="text-center bg-white pb-8">
+          <CardHeader className="text-center bg-white pb-6">
             <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
               <QrCode size={32} />
             </div>
             <CardTitle className="text-3xl font-headline font-bold text-slate-900">Join the Queue</CardTitle>
             <CardDescription className="text-lg">Bank of City - Main Branch</CardDescription>
+            
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 py-1.5 flex items-center gap-1.5">
+                <MonitorCheck size={14} />
+                {activeStaff.length} Active {activeStaff.length === 1 ? 'Counter' : 'Counters'}
+              </Badge>
+              {activeStaff.map(s => (
+                <Badge key={s.id} variant="secondary" className="bg-slate-100 text-slate-600 text-[10px] font-bold">
+                  DESK {s.counter}
+                </Badge>
+              ))}
+            </div>
           </CardHeader>
           <CardContent className="bg-white">
             <form onSubmit={handleSubmit} className="space-y-6">

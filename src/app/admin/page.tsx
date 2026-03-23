@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -20,7 +19,8 @@ import {
   ArrowLeft,
   ChevronRight,
   Clock,
-  Timer
+  Timer,
+  MonitorCheck
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -135,10 +135,10 @@ export default function AdminPage() {
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-4">
                 <div className="bg-green-50 p-2.5 rounded-xl text-green-600">
-                  <UserCheck size={20} />
+                  <MonitorCheck size={20} />
                 </div>
               </div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Online Staff</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Counters</p>
               <h3 className="text-3xl font-headline font-black text-slate-900 mt-1">{activeStaff.length}</h3>
             </CardContent>
           </Card>
@@ -239,27 +239,34 @@ export default function AdminPage() {
             <Card className="border-none shadow-xl bg-slate-900 text-white">
               <CardHeader>
                 <CardTitle className="text-lg font-headline flex items-center gap-2">
-                  <UserCheck size={20} className="text-primary" /> Active Staff Tracker
+                  <UserCheck size={20} className="text-primary" /> Active Counter Tracker
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {activeStaff.length === 0 ? (
                   <p className="text-xs text-slate-500 italic">No staff currently online.</p>
                 ) : (
-                  activeStaff.map(s => (
-                    <Link key={s.id} href={`/profile/${s.name}`} className="flex items-center justify-between p-3 rounded-xl bg-slate-800 border border-slate-700 hover:border-primary transition-all group">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                          <Zap size={14} />
+                  activeStaff.map(s => {
+                    const isServing = queue.some(q => q.status === 'calling' && q.assignedStaff === s.name);
+                    return (
+                      <Link key={s.id} href={`/profile/${s.name}`} className={`flex items-center justify-between p-3 rounded-xl border transition-all group ${isServing ? 'bg-primary/5 border-primary/30' : 'bg-slate-800 border-slate-700 hover:border-primary'}`}>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isServing ? 'bg-primary text-white' : 'bg-primary/20 text-primary group-hover:bg-primary group-hover:text-white'}`}>
+                            {isServing ? <Activity size={14} /> : <MonitorCheck size={14} />}
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold">{s.name}</p>
+                            <p className="text-[10px] text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                              Desk {s.counter} 
+                              <span className={`w-1.5 h-1.5 rounded-full ${isServing ? 'bg-orange-400 animate-pulse' : 'bg-green-400'}`} />
+                              <span className="text-[8px] opacity-70">{isServing ? 'BUSY' : 'AVAILABLE'}</span>
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-bold">{s.name}</p>
-                          <p className="text-[10px] text-slate-400 uppercase tracking-widest">Desk {s.counter}</p>
-                        </div>
-                      </div>
-                      <ChevronRight size={16} className="text-slate-600 group-hover:text-white" />
-                    </Link>
-                  ))
+                        <ChevronRight size={16} className="text-slate-600 group-hover:text-white" />
+                      </Link>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
